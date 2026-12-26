@@ -1,7 +1,7 @@
 """Canonical internal record — every provider transformation must produce this."""
-from datetime import datetime
+from datetime import datetime, timezone
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class TargetRecord(BaseModel):
@@ -14,3 +14,10 @@ class TargetRecord(BaseModel):
     common_name: str | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
     source_url: str | None = None
+
+    @field_validator("observed_at")
+    @classmethod
+    def _to_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)

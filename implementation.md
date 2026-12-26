@@ -281,34 +281,78 @@ Approval and rejection happen on GitHub (review/merge), not through the API.
 transform(payload: dict) -> dict
 ```
 
-**Target model** — the business vocabulary every transform must produce:
+**Target model** — the business vocabulary every transform must produce (`target_record.py`):
 
 ```python
-# target_record.py
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, Field, field_validator
+
+
 class TargetRecord(BaseModel):
-    species: str                    # scientific name, e.g. "Turdus merula"
+    species: str                                # scientific name, e.g. "Turdus merula"
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    observed_at: datetime           # normalized to UTC
-    source: str                     # provider name
+    observed_at: datetime                       # normalized to UTC
+    source: str                                 # provider name
 
     common_name: str | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
     source_url: str | None = None
+
+    @field_validator("observed_at")
+    @classmethod
+    def _to_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
 ```
 
-**IngestedEvent** — one row per accepted webhook:
+**IngestedEvent** — one row per accepted webhook (`models.py`):
 
 ```python
-# models.py
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, Column, DateTime, Integer, String
+from sqlalchemy.orm import declarative_base
+from sqlalchemy.types import TypeDecorator
+
+Base = declarative_base()
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class UTCDateTime(TypeDecorator):
+    """Store timestamps in UTC; always read back timezone-aware UTC."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+
 class IngestedEvent(Base):
     __tablename__ = "ingested_event"
 
     id = Column(Integer, primary_key=True)
-    provider = Column(String, nullable=False)        # e.g. "salesforce"
-    endpoint_url = Column(String, nullable=False)    # e.g. "/webhooks/opportunity"
-    received_at = Column(DateTime, default=utcnow)   # when the webhook arrived
-    fields = Column(JSON, nullable=False)            # transformed business fields
+    provider = Column(String, nullable=False)                 # e.g. "birdnetpi"
+    endpoint_url = Column(String, nullable=False)             # e.g. "/webhook/birdnetpi/detection"
+    received_at = Column(UTCDateTime, default=utcnow)         # when the webhook arrived
+    fields = Column(JSON, nullable=False)                     # transformed business fields
+    created_at = Column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
 ```
 
 ## Project layout
