@@ -1,11 +1,12 @@
 """SQLAlchemy models for the SQLite event store.
 
-Every webhook that transforms successfully becomes one ``IngestedEvent`` row.
+Every webhook that transforms successfully becomes one ``IngestedEvent`` row,
+plus one ``BirdData`` row holding the structured target-model fields.
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Column, DateTime, Integer, String
-from sqlalchemy.orm import declarative_base
+from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.types import TypeDecorator
 
 # Base class for all ORM models in this project.
@@ -27,7 +28,11 @@ class UTCDateTime(TypeDecorator):
     """
 
     impl = DateTime(timezone=True)   # underlying column type
-    cache_ok = True                  # lets SQLAlchemy cache compiled SQL for this type
+    # Tells SQLAlchemy it is safe to cache the compiled SQL for statements that
+    # use this column type (the compiled INSERT/UPDATE SQL template is reused
+    # instead of being rebuilt on every run). Safe here because the bind/result
+    # behaviour is deterministic.
+    cache_ok = True
 
     def process_bind_param(self, value, dialect):
         """Normalize a Python datetime to UTC before writing it."""
@@ -60,3 +65,42 @@ class IngestedEvent(Base):
     fields = Column(JSON, nullable=False)                  # transformed business fields (TargetRecord)
     created_at = Column(UTCDateTime, default=utcnow, nullable=False)                    # row inserted
     updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)   # row last changed
+
+    # The structured target-model row for this event (one-to-one).
+    bird_data = relationship("BirdData", back_populates="event", uselist=False)
+
+
+class BirdData(Base):
+    """Structured storage of the ``TargetRecord`` fields for one event.
+
+    Mirrors ``target_record.py`` column-for-column so the business fields can
+    be queried with SQL instead of digging through the JSON ``fields`` blob.
+    Linked one-to-one to its parent ``IngestedEvent`` via ``ingested_event_id``.
+    """
+
+    __tablename__ = "bird_data"
+
+    id = Column(Integer, primary_key=True)                                   # auto-increment row id
+    # Foreign key to the event this bird data belongs to (unique => one-to-one).
+    ingested_event_id = Column(
+        Integer, ForeignKey("ingested_event.id"), nullable=False, unique=True
+    )
+
+    # --- required target-model fields ---
+    species = Column(String, nullable=False)             # scientific name, e.g. "Turdus merula"
+    latitude = Column(Float, nullable=False)             # WGS84 latitude, degrees
+    longitude = Column(Float, nullable=False)            # WGS84 longitude, degrees
+    observed_at = Column(UTCDateTime, nullable=False)    # when the bird was observed (UTC)
+    source = Column(String, nullable=False)              # provider name, e.g. "birdnetpi"
+
+    # --- optional target-model fields ---
+    common_name = Column(String, nullable=True)          # e.g. "Common Blackbird"
+    confidence = Column(Float, nullable=True)            # detection confidence, 0–1
+    source_url = Column(String, nullable=True)           # link to the original record
+
+    # --- audit timestamps (UTC) ---
+    created_at = Column(UTCDateTime, default=utcnow, nullable=False)                    # row inserted
+    updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)   # row last changed
+
+    # Back-reference to the parent event.
+    event = relationship("IngestedEvent", back_populates="bird_data")

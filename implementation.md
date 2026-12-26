@@ -313,8 +313,8 @@ class TargetRecord(BaseModel):
 ```python
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Column, DateTime, Integer, String
-from sqlalchemy.orm import declarative_base
+from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.types import TypeDecorator
 
 Base = declarative_base()
@@ -353,6 +353,36 @@ class IngestedEvent(Base):
     fields = Column(JSON, nullable=False)                     # transformed business fields
     created_at = Column(UTCDateTime, default=utcnow, nullable=False)
     updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    bird_data = relationship("BirdData", back_populates="event", uselist=False)
+```
+
+**BirdData** — structured storage of the `TargetRecord` fields, one-to-one with its parent event (`models.py`):
+
+```python
+class BirdData(Base):
+    __tablename__ = "bird_data"
+
+    id = Column(Integer, primary_key=True)
+    # FK to the parent event (unique => one-to-one).
+    ingested_event_id = Column(
+        Integer, ForeignKey("ingested_event.id"), nullable=False, unique=True
+    )
+
+    species = Column(String, nullable=False)             # scientific name, e.g. "Turdus merula"
+    latitude = Column(Float, nullable=False)             # WGS84 latitude, degrees
+    longitude = Column(Float, nullable=False)            # WGS84 longitude, degrees
+    observed_at = Column(UTCDateTime, nullable=False)    # when the bird was observed (UTC)
+    source = Column(String, nullable=False)              # provider name, e.g. "birdnetpi"
+
+    common_name = Column(String, nullable=True)          # e.g. "Common Blackbird"
+    confidence = Column(Float, nullable=True)            # detection confidence, 0–1
+    source_url = Column(String, nullable=True)           # link to the original record
+
+    created_at = Column(UTCDateTime, default=utcnow, nullable=False)
+    updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    event = relationship("IngestedEvent", back_populates="bird_data")
 ```
 
 ## Project layout
