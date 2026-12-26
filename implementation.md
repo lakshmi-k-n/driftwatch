@@ -91,7 +91,7 @@ flowchart TD
 
 - `404` if no transformation file exists for `(provider, endpoint)`.
 - On success: insert an `IngestedEvent` row and return `200`.
-- On exception (drift): append the raw payload as one JSON line to `failed_queue.jsonl`, run the guard, and return `202` with drift status. The payload is never re-appended — it stays queued until replay after a merge.
+- On exception (drift): log the error/traceback (it is passed to the drift agent), append the raw payload as one JSON line to `failed_queue.jsonl`, run the guard, and return `202` with drift status. The payload is never re-appended — it stays queued until replay after a merge.
 - The file needs a simple size cap/rotation so it cannot grow without bound.
 
 ### Lock / PR guard
@@ -140,8 +140,10 @@ When `transform(payload)` raises, the drift agent runs a bounded loop. **Docs ar
 
 ```mermaid
 flowchart TD
-    A["Start (lock held)"] --> B["Gather context: broken payload, current transform, cached docs + links, recent accepted payloads"]
-    B --> C["Prompt LLM: write new transform(payload)"]
+    A["Start (lock held)"] --> B["Gather context: error log/traceback, broken payload, current transform, cached docs + links, recent accepted payloads"]
+    B --> Q{"Drift or bug? (agent reviews the error log)"}
+    Q -- "bug / not drift" --> Q1["Log error · stop loop · release lock"]
+    Q -- drift --> C["Prompt LLM: write new transform(payload)"]
     C --> D["Verify in isolation (see sub-flow)"]
     D --> E{"Passed?"}
     E -- yes --> I["Open PR (also commits refreshed docs if fetched)"]
@@ -154,13 +156,14 @@ flowchart TD
     H -- no --> K["Give up · old transform stays · release lock"]
 ```
 
-1. **Gather context (attempt 1, no fetch)** — the broken payload, the current transformation file, the cached docs, and a few recently-accepted payloads (if any).
-2. **Ask the LLM** — *"Here is the broken payload, the current transformation, and the vendor docs. Write a new `transform(payload)` function that converts this payload into the target model."*
-3. **Verify in isolation** — write the proposed code to a temp file and execute it against the broken payload in a sandboxed subprocess (no network, no DB). Check: did it run without error, and does the output match `TargetRecord`?
-4. **Fetch live docs on failure** — if verification fails and live docs haven't been fetched yet, fetch them from the links stored in the endpoint config (convert HTML → text) and re-prompt with the fresh schema. If the fetch fails (network/rate limit), fall back to the cached docs and continue.
-5. **Retry on failure** — if it failed, capture the traceback and send it back: *"Your attempt failed with: `<traceback>`. Fix it and return the corrected function."* Repeat, bounded (e.g. 3 attempts).
-6. **Give up gracefully** — after the attempts are exhausted, log it and leave the old transformation in place. The endpoint keeps drifting; the next failing webhook starts a fresh loop.
-7. **Self-updating docs** — when the fix PR is created, it also commits the refreshed docs snapshot (if one was fetched) into `<provider>_<endpoint>_doc.md`, so local docs never go stale.
+1. **Gather context (attempt 1, no fetch)** — the error log/traceback from the failed transform, the broken payload, the current transformation file, the cached docs, and a few recently-accepted payloads (if any).
+2. **Validate: drift, not a bug** — the agent reviews the error log first. If this is a payload-schema drift, continue. If it looks like a bug (or an unrelated error, not a payload change), the agent logs the error, stops the loop, keeps the old transformation, and releases the lock — no retries, no PR.
+3. **Ask the LLM** — *"Here is the broken payload, the current transformation, and the vendor docs. Write a new `transform(payload)` function that converts this payload into the target model."*
+4. **Verify in isolation** — write the proposed code to a temp file and execute it against the broken payload in a sandboxed subprocess (no network, no DB). Check: did it run without error, and does the output match `TargetRecord`?
+5. **Fetch live docs on failure** — if verification fails and live docs haven't been fetched yet, fetch them from the links stored in the endpoint config (convert HTML → text) and re-prompt with the fresh schema. If the fetch fails (network/rate limit), fall back to the cached docs and continue.
+6. **Retry on failure** — if it failed, capture the traceback and send it back: *"Your attempt failed with: `<traceback>`. Fix it and return the corrected function."* Repeat, bounded (e.g. 3 attempts).
+7. **Give up gracefully** — after the attempts are exhausted, log it and leave the old transformation in place. The endpoint keeps drifting; the next failing webhook starts a fresh loop.
+8. **Self-updating docs** — when the fix PR is created, it also commits the refreshed docs snapshot (if one was fetched) into `<provider>_<endpoint>_doc.md`, so local docs never go stale.
 
 **Verification sub-flow:**
 
@@ -443,6 +446,18 @@ tests/
 7. **PR creation** — `github_pr.py` (branch/commit/push/PR)
 8. **Replay** — `replay_failures.py` + merge webhook route
 9. **Tests** — payload fixtures + the case set
+
+## Future iterations
+
+Deferred improvements and open possibilities — none of these block the MVP.
+
+1. **Drift exception allowlist** — today any `Exception` during `transform()` is drift. Later: catch only the known mapping error types (`KeyError`, `TypeError`, `ValueError`, `AttributeError`, `IndexError`, `ValidationError`) and let unexpected exceptions log + 500 instead of queueing, so unrelated bugs aren't mistaken for drift.
+2. **Pluggable TargetRecord** — select the target model via config; the bird model ships as the default.
+3. **Multi-host locks** — the file lock works only on one machine. If the app runs on multiple servers: Redis `SET NX`, a DB unique insert, or the draft-PR-as-lock (see the "# to study / explore" notes under Lock / PR guard).
+4. **Failed queue cap/rotation** — bound `failed_queue.jsonl` growth with a size cap/rotation.
+5. **Payload dedupe** — identical payloads currently append twice; dedupe by provider event id later.
+6. **Live provider senders** — today the tests simulate webhook payloads; swap in live providers later without changing the ingest contract.
+7. **Merge trigger + output validation** — still open, see "Design decisions to make" (#2, #3).
 
 ## Design decisions to make
 
