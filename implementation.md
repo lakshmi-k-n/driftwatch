@@ -33,7 +33,7 @@ A single route that receives a payload and routes it to the transformation file 
 One Python file per endpoint. Each exposes a `transform(payload) -> dict` function and may do any endpoint-specific conversion.
 
 ```python
-# birdnetpi_detection.py
+# transformations/birdnetpi_detection.py
 def transform(payload: dict) -> dict:
     return {
         "species": payload["Scientific_Name"],
@@ -225,7 +225,7 @@ The same token is used for the guard's open-PR check: `GET /repos/{owner}/{repo}
 
 ### Replay after merge
 
-When a fix PR is merged, the queued payloads in `failed_queue.jsonl` are replayed: each is run through the new transformation, and on success is inserted as an `IngestedEvent` and removed from the queue. This is a small script (or a manual step) — not a background worker. Payloads that still fail stay queued.
+When a fix PR is merged, the server is restarted (so the new transformation module is loaded), and the queued payloads in `failed_queue.jsonl` are replayed: each is run through the new transformation, and on success is inserted as an `IngestedEvent` and removed from the queue. This is a small script (or a manual step) — not a background worker. Payloads that still fail stay queued.
 
 ```mermaid
 flowchart TD
@@ -403,7 +403,7 @@ class BirdData(Base):
 
 ## Project layout
 
-Flat — no subfolders (except `tests/`). Naming standard: `<provider>_<endpoint>.*`
+Flat — no subfolders except `transformations/` and `tests/`. Naming standard: `<provider>_<endpoint>.py` inside `transformations/`, `<provider>_<endpoint>_doc.md` at root.
 
 ```
 main.py                       # FastAPI app + webhook route + merge webhook route
@@ -413,13 +413,9 @@ github_pr.py                  # GitHub branch/PR creation
 replay_failures.py            # replay the failed queue after merge
 target_record.py              # TargetRecord
 models.py                     # IngestedEvent (SQLite)
-inaturalist_observation.py    # transformation
 inaturalist_observation_doc.md    # vendor docs (links + cached snapshot)
-gbif_occurrence.py            # transformation
 gbif_occurrence_doc.md            # vendor docs
-xenocanto_recording.py        # transformation
 xenocanto_recording_doc.md        # vendor docs
-birdnetpi_detection.py        # transformation
 birdnetpi_detection_doc.md        # vendor docs
 failed_queue.jsonl            # failed payload queue
 ingested.db                   # SQLite — accepted events
@@ -427,6 +423,12 @@ ingested.db                   # SQLite — accepted events
 requirements.txt
 .env.example
 .gitignore
+transformations/
+  __init__.py
+  inaturalist_observation.py      # transformation
+  gbif_occurrence.py              # transformation
+  xenocanto_recording.py          # transformation
+  birdnetpi_detection.py          # transformation
 tests/
 ```
 
@@ -444,6 +446,6 @@ tests/
 
 ## Design decisions to make
 
-1. **When a merge takes effect** — read transformation files per-request (instant) or at startup (restart on merge)?
+1. ~~**When a merge takes effect**~~ — **decided:** transformation modules are loaded at startup; a merged PR takes effect after the server is restarted.
 2. **Output validation** — check `transform()` output against `TargetRecord`, or is "ran without error" enough since a human reviews the PR?
 3. **Merge trigger for replay** — GitHub webhook (shown above), manual script after merge, or GitHub Actions workflow?
