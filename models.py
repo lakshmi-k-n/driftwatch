@@ -25,6 +25,18 @@ class UTCDateTime(TypeDecorator):
     silently drops the tzinfo and comes back naive. This decorator converts
     values to UTC on the way in and re-attaches UTC on the way out, so every
     timestamp in the app is timezone-aware UTC and safe to compare.
+
+    The two methods below are overridden hooks from ``TypeDecorator``;
+    SQLAlchemy calls them automatically — never call them directly:
+
+    * ``process_bind_param`` — runs when a Python datetime is sent to the DB
+      (INSERT/UPDATE binds, query filters) and normalizes it to UTC.
+    * ``process_result_value`` — runs when a DB value is loaded back into
+      Python (SELECT) and re-attaches the UTC tzinfo.
+
+    They only apply to reads/writes through a ``UTCDateTime`` column in the
+    ORM — not to raw SQL or ``sqlite3`` calls, and not to plain Python values
+    that never touch the database.
     """
 
     impl = DateTime(timezone=True)   # underlying column type

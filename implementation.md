@@ -325,7 +325,23 @@ def utcnow() -> datetime:
 
 
 class UTCDateTime(TypeDecorator):
-    """Store timestamps in UTC; always read back timezone-aware UTC."""
+    """A DateTime column that always stores and returns UTC.
+
+    SQLite has no native timezone support, so a plain ``DateTime(timezone=True)``
+    silently drops the tzinfo and comes back naive. This decorator converts
+    values to UTC on the way in and re-attaches UTC on the way out.
+
+    The two methods below are overridden hooks from ``TypeDecorator``;
+    SQLAlchemy calls them automatically — never call them directly:
+
+    * ``process_bind_param`` — runs when a Python datetime is sent to the DB
+      (INSERT/UPDATE binds, query filters), normalizing it to UTC.
+    * ``process_result_value`` — runs when a DB value is loaded back into
+      Python (SELECT), re-attaching the UTC tzinfo.
+
+    They only apply to reads/writes through a ``UTCDateTime`` column in the
+    ORM — not to raw SQL or ``sqlite3`` calls.
+    """
 
     impl = DateTime(timezone=True)
     cache_ok = True
