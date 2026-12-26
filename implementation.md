@@ -136,7 +136,7 @@ flowchart TD
 
 ### Analysis loop (drift agent)
 
-When `transform(payload)` raises, the drift agent runs a bounded loop. **Docs are fetched, not maintained** — each endpoint's config (`<provider>_<endpoint>.md`) holds the source links plus a cached snapshot of the provider's schema (the last known good docs). Try the cheap path first; only fetch live docs if that fails.
+When `transform(payload)` raises, the drift agent runs a bounded loop. **Docs are fetched, not maintained** — each endpoint's config (`<provider>_<endpoint>_doc.md`) holds the source links plus a cached snapshot of the provider's schema (the last known good docs). Try the cheap path first; only fetch live docs if that fails.
 
 ```mermaid
 flowchart TD
@@ -160,7 +160,7 @@ flowchart TD
 4. **Fetch live docs on failure** — if verification fails and live docs haven't been fetched yet, fetch them from the links stored in the endpoint config (convert HTML → text) and re-prompt with the fresh schema. If the fetch fails (network/rate limit), fall back to the cached docs and continue.
 5. **Retry on failure** — if it failed, capture the traceback and send it back: *"Your attempt failed with: `<traceback>`. Fix it and return the corrected function."* Repeat, bounded (e.g. 3 attempts).
 6. **Give up gracefully** — after the attempts are exhausted, log it and leave the old transformation in place. The endpoint keeps drifting; the next failing webhook starts a fresh loop.
-7. **Self-updating docs** — when the fix PR is created, it also commits the refreshed docs snapshot (if one was fetched) into `<provider>_<endpoint>.md`, so local docs never go stale.
+7. **Self-updating docs** — when the fix PR is created, it also commits the refreshed docs snapshot (if one was fetched) into `<provider>_<endpoint>_doc.md`, so local docs never go stale.
 
 **Verification sub-flow:**
 
@@ -414,13 +414,13 @@ replay_failures.py            # replay the failed queue after merge
 target_record.py              # TargetRecord
 models.py                     # IngestedEvent (SQLite)
 inaturalist_observation.py    # transformation
-inaturalist_observation.md    # vendor docs (links + cached snapshot)
+inaturalist_observation_doc.md    # vendor docs (links + cached snapshot)
 gbif_occurrence.py            # transformation
-gbif_occurrence.md            # vendor docs
+gbif_occurrence_doc.md            # vendor docs
 xenocanto_recording.py        # transformation
-xenocanto_recording.md        # vendor docs
+xenocanto_recording_doc.md        # vendor docs
 birdnetpi_detection.py        # transformation
-birdnetpi_detection.md        # vendor docs
+birdnetpi_detection_doc.md        # vendor docs
 failed_queue.jsonl            # failed payload queue
 ingested.db                   # SQLite — accepted events
 <provider>_<endpoint>.lock    # per-endpoint loop lock (runtime)

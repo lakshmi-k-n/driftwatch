@@ -22,7 +22,7 @@ from target_record import TargetRecord
 # Helpers / fixtures
 # --------------------------------------------------------------------------
 
-def make_record(**overrides) -> dict:
+def make_target_record_payload(**overrides) -> dict:
     """A minimal valid TargetRecord payload, with optional overrides."""
     data = dict(
         species="Turdus merula",
@@ -38,7 +38,18 @@ def make_record(**overrides) -> dict:
     return data
 
 
-def make_bird_data(event_id: int | None, **overrides) -> BirdData:
+def make_ingested_event_kwargs(**overrides) -> dict:
+    """Valid IngestedEvent constructor kwargs, with optional overrides."""
+    data = dict(
+        provider="birdnetpi",
+        endpoint_url="/webhook/birdnetpi/detection",
+        fields={},
+    )
+    data.update(overrides)
+    return data
+
+
+def make_bird_data_row(event_id: int | None, **overrides) -> BirdData:
     """A valid BirdData row, with optional overrides."""
     data = dict(
         ingested_event_id=event_id,
@@ -72,7 +83,7 @@ def session():
 @pytest.fixture()
 def event_id(session) -> int:
     """An existing IngestedEvent row; returns its id."""
-    ev = IngestedEvent(provider="birdnetpi", endpoint_url="/webhook/birdnetpi/detection", fields={})
+    ev = IngestedEvent(**make_ingested_event_kwargs())
     session.add(ev)
     session.commit()
     return ev.id
@@ -83,7 +94,7 @@ def event_id(session) -> int:
 # --------------------------------------------------------------------------
 
 def test_target_record_valid_full_payload():
-    r = TargetRecord.model_validate(make_record())
+    r = TargetRecord.model_validate(make_target_record_payload())
     assert r.species == "Turdus merula"
     assert r.latitude == 43.62
     assert r.longitude == 5.28
@@ -92,7 +103,7 @@ def test_target_record_valid_full_payload():
 
 
 def test_target_record_valid_required_only():
-    data = {k: make_record()[k] for k in ("species", "latitude", "longitude", "observed_at", "source")}
+    data = {k: make_target_record_payload()[k] for k in ("species", "latitude", "longitude", "observed_at", "source")}
     r = TargetRecord.model_validate(data)
     assert r.common_name is None
     assert r.confidence is None
@@ -109,7 +120,7 @@ def test_target_record_valid_required_only():
     ("common_name", None), ("confidence", None), ("source_url", None),
 ])
 def test_target_record_valid_values(field, value):
-    TargetRecord.model_validate(make_record(**{field: value}))
+    TargetRecord.model_validate(make_target_record_payload(**{field: value}))
 
 
 # --------------------------------------------------------------------------
@@ -118,7 +129,7 @@ def test_target_record_valid_values(field, value):
 
 @pytest.mark.parametrize("field", ["species", "latitude", "longitude", "observed_at", "source"])
 def test_target_record_missing_required_field(field):
-    data = make_record()
+    data = make_target_record_payload()
     data.pop(field)
     with pytest.raises(ValidationError):
         TargetRecord.model_validate(data)
@@ -139,7 +150,7 @@ def test_target_record_missing_required_field(field):
 ])
 def test_target_record_invalid_types(field, value):
     with pytest.raises(ValidationError):
-        TargetRecord.model_validate(make_record(**{field: value}))
+        TargetRecord.model_validate(make_target_record_payload(**{field: value}))
 
 
 @pytest.mark.parametrize("field,value", [
@@ -149,7 +160,7 @@ def test_target_record_invalid_types(field, value):
 ])
 def test_target_record_out_of_range_values(field, value):
     with pytest.raises(ValidationError):
-        TargetRecord.model_validate(make_record(**{field: value}))
+        TargetRecord.model_validate(make_target_record_payload(**{field: value}))
 
 
 # --------------------------------------------------------------------------
@@ -157,7 +168,7 @@ def test_target_record_out_of_range_values(field, value):
 # --------------------------------------------------------------------------
 
 def test_ingested_event_valid_creation(session):
-    ev = IngestedEvent(provider="birdnetpi", endpoint_url="/webhook/birdnetpi/detection", fields={})
+    ev = IngestedEvent(**make_ingested_event_kwargs())
     session.add(ev)
     session.commit()
     assert ev.id is not None
@@ -167,9 +178,7 @@ def test_ingested_event_valid_creation(session):
 
 @pytest.mark.parametrize("field", ["provider", "endpoint_url"])
 def test_ingested_event_missing_required_field(session, field):
-    data = dict(provider="birdnetpi", endpoint_url="/webhook/birdnetpi/detection", fields={})
-    data[field] = None
-    session.add(IngestedEvent(**data))
+    session.add(IngestedEvent(**make_ingested_event_kwargs(**{field: None})))
     with pytest.raises(IntegrityError):
         session.commit()
     session.rollback()
@@ -180,7 +189,7 @@ def test_ingested_event_missing_required_field(session, field):
 # --------------------------------------------------------------------------
 
 def test_bird_data_valid_creation(session, event_id):
-    session.add(make_bird_data(event_id))
+    session.add(make_bird_data_row(event_id))
     session.commit()
     row = session.query(BirdData).one()
     assert row.ingested_event_id == event_id
@@ -189,7 +198,7 @@ def test_bird_data_valid_creation(session, event_id):
 
 
 def test_bird_data_valid_optional_fields_none(session, event_id):
-    session.add(make_bird_data(event_id, common_name=None, confidence=None, source_url=None))
+    session.add(make_bird_data_row(event_id, common_name=None, confidence=None, source_url=None))
     session.commit()
     row = session.query(BirdData).one()
     assert row.common_name is None
@@ -205,7 +214,7 @@ def test_bird_data_valid_optional_fields_none(session, event_id):
     "ingested_event_id", "species", "latitude", "longitude", "observed_at", "source",
 ])
 def test_bird_data_missing_required_field(session, event_id, field):
-    session.add(make_bird_data(event_id, **{field: None}))
+    session.add(make_bird_data_row(event_id, **{field: None}))
     with pytest.raises(IntegrityError):
         session.commit()
     session.rollback()
@@ -218,14 +227,14 @@ def test_bird_data_missing_required_field(session, event_id, field):
     ("observed_at", "not-a-date"),  # string into the UTC datetime column
 ])
 def test_bird_data_wrong_types(session, event_id, field, value):
-    session.add(make_bird_data(event_id, **{field: value}))
+    session.add(make_bird_data_row(event_id, **{field: value}))
     with pytest.raises(StatementError):
         session.commit()
     session.rollback()
 
 
 def test_bird_data_fk_must_reference_existing_event(session):
-    session.add(make_bird_data(999999))
+    session.add(make_bird_data_row(999999))
     with pytest.raises(IntegrityError):
         session.commit()
     session.rollback()
