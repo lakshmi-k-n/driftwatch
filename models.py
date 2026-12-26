@@ -78,24 +78,24 @@ class IngestedEvent(Base):
     created_at = Column(UTCDateTime, default=utcnow, nullable=False)                    # row inserted
     updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)   # row last changed
 
-    # The structured target-model row for this event (one-to-one).
-    bird_data = relationship("BirdData", back_populates="event", uselist=False)
+    # The BirdData rows attached to this event.
+    bird_data = relationship("BirdData", back_populates="event")
 
 
 class BirdData(Base):
-    """Structured storage of the ``TargetRecord`` fields for one event.
+    """Structured storage of the ``TargetRecord`` fields for an event.
 
     Mirrors ``target_record.py`` column-for-column so the business fields can
     be queried with SQL instead of digging through the JSON ``fields`` blob.
-    Linked one-to-one to its parent ``IngestedEvent`` via ``ingested_event_id``.
+    Linked to its parent ``IngestedEvent`` via the ``ingested_event_id`` FK.
     """
 
     __tablename__ = "bird_data"
 
     id = Column(Integer, primary_key=True)                                   # auto-increment row id
-    # Foreign key to the event this bird data belongs to (unique => one-to-one).
+    # Foreign key to the event this bird data belongs to.
     ingested_event_id = Column(
-        Integer, ForeignKey("ingested_event.id"), nullable=False, unique=True
+        Integer, ForeignKey("ingested_event.id"), nullable=False
     )
 
     # --- required target-model fields ---

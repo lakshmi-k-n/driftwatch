@@ -370,19 +370,19 @@ class IngestedEvent(Base):
     created_at = Column(UTCDateTime, default=utcnow, nullable=False)
     updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
-    bird_data = relationship("BirdData", back_populates="event", uselist=False)
+    bird_data = relationship("BirdData", back_populates="event")
 ```
 
-**BirdData** — structured storage of the `TargetRecord` fields, one-to-one with its parent event (`models.py`):
+**BirdData** — structured storage of the `TargetRecord` fields, linked to its parent event by FK (`models.py`):
 
 ```python
 class BirdData(Base):
     __tablename__ = "bird_data"
 
     id = Column(Integer, primary_key=True)
-    # FK to the parent event (unique => one-to-one).
+    # FK to the parent event.
     ingested_event_id = Column(
-        Integer, ForeignKey("ingested_event.id"), nullable=False, unique=True
+        Integer, ForeignKey("ingested_event.id"), nullable=False
     )
 
     species = Column(String, nullable=False)             # scientific name, e.g. "Turdus merula"
