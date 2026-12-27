@@ -1,6 +1,6 @@
 """Unit tests for the webhook ingest endpoint (item 4, main.py)."""
 import json
-from datetime import timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -137,7 +137,7 @@ def test_ingest_valid_payload_stores_event_and_bird_data(
     resp = client.post(f"/webhook/{provider}/{endpoint}", json=make_payload())
 
     assert resp.status_code == 200
-    assert resp.json() == {"status": "accepted"}
+    assert resp.content == b""
 
     with db_session_factory() as session:
         event = session.query(IngestedEvent).one()
@@ -216,8 +216,16 @@ def test_ingest_drift_returns_202_and_queues_payload(
     resp = client.post(f"/webhook/{provider}/{endpoint}", json=payload)
 
     assert resp.status_code == 202
-    assert resp.json() == {"status": "drift", "pr": None}
-    assert [json.loads(line) for line in queue_lines()] == [payload]
+    assert resp.content == b""
+
+    entries = [json.loads(line) for line in queue_lines()]
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry["provider"] == provider
+    assert entry["endpoint"] == endpoint
+    assert entry["payload"] == payload
+    assert entry["error"]                      # the error/traceback that caused the drift
+    assert datetime.fromisoformat(entry["queued_at"]).tzinfo == timezone.utc
 
     with db_session_factory() as session:
         assert session.query(IngestedEvent).count() == 0
@@ -230,7 +238,7 @@ def test_ingest_output_validation_failure_is_drift(client, queue_lines):
     resp = client.post("/webhook/inaturalist/observation", json=payload)
 
     assert resp.status_code == 202
-    assert resp.json()["status"] == "drift"
+    assert resp.content == b""
     assert len(queue_lines()) == 1
 
 
@@ -241,7 +249,8 @@ def test_ingest_multiple_drift_payloads_append_in_order(client, queue_lines):
     client.post("/webhook/birdnetpi/detection", json=first)
     client.post("/webhook/birdnetpi/detection", json=second)
 
-    assert [json.loads(line) for line in queue_lines()] == [first, second]
+    entries = [json.loads(line) for line in queue_lines()]
+    assert [entry["payload"] for entry in entries] == [first, second]
 
 
 # --------------------------------------------------------------------------
@@ -305,7 +314,8 @@ def test_ingest_extra_payload_fields_are_ignored(client, db_session_factory):
 def test_ingest_empty_object_is_drift(client, queue_lines):
     resp = client.post("/webhook/birdnetpi/detection", json={})
     assert resp.status_code == 202
-    assert [json.loads(line) for line in queue_lines()] == [{}]
+    entries = [json.loads(line) for line in queue_lines()]
+    assert [entry["payload"] for entry in entries] == [{}]
 
 
 def test_ingest_identical_drift_payloads_are_queued_twice(client, queue_lines):

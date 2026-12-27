@@ -3,3 +3,18 @@ meta {
   type: folder
   seq: 4
 }
+
+docs {
+  Tests for POST /webhook/xenocanto/recording
+
+  Valid (200 accepted):
+  - valid_full: full recording
+  - valid_minimal: minimal recording (no en/q/url)
+  - valid_quality_b: quality grade B
+
+  Invalid (202 drift, payload queued):
+  - invalid_numeric_quality: quality is a number (3)
+  - invalid_merged_name: gen+sp merged into one name field
+  - invalid_missing_date: date missing
+  - invalid_empty_json: vendor config sends an empty JSON object
+}

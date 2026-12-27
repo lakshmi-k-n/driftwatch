@@ -1,0 +1,28 @@
+meta {
+  name: Empty JSON object
+  type: http
+  seq: 7
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  The vendor config is wrong and sends an empty JSON object.
+  Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+assert {
+  res.status: eq 202
+}

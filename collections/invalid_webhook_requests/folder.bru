@@ -1,0 +1,17 @@
+meta {
+  name: invalid_webhook_requests
+  type: folder
+  seq: 5
+}
+
+docs {
+  Tests for bad requests that are not drift
+
+  404 (not found):
+  - unknown_endpoint: provider/endpoint pair does not exist
+
+  400 (bad request):
+  - malformed_body: empty body
+  - malformed_broken_json: broken JSON text
+  - malformed_non_object: JSON array instead of an object
+}

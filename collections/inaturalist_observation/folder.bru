@@ -3,3 +3,18 @@ meta {
   type: folder
   seq: 2
 }
+
+docs {
+  Tests for POST /webhook/inaturalist/observation
+
+  Valid (200 accepted):
+  - valid_full: full observation with metadata
+  - valid_minimal: minimal observation
+  - valid_time_offset: time with a +02:00 offset
+
+  Invalid (202 drift, payload queued):
+  - invalid_taxon_renamed: taxon.name renamed to taxon.scientific_name
+  - invalid_no_taxon: taxon block missing
+  - invalid_latitude_range: latitude 999
+  - invalid_empty_json: vendor config sends an empty JSON object
+}

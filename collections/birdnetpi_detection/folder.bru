@@ -3,3 +3,18 @@ meta {
   type: folder
   seq: 1
 }
+
+docs {
+  Tests for POST /webhook/birdnetpi/detection
+
+  Valid (200 accepted):
+  - valid_full: full payload, all template fields
+  - valid_minimal: only the required fields
+  - valid_other_species: Carrion Crow
+
+  Invalid (202 drift, payload queued):
+  - invalid_renamed_fields: snake_case field names
+  - invalid_missing_latitude: Latitude missing
+  - invalid_confidence_out_of_range: confidence 1.5
+  - invalid_empty_json: vendor config sends an empty JSON object
+}

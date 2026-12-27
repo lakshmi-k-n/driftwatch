@@ -3,3 +3,18 @@ meta {
   type: folder
   seq: 3
 }
+
+docs {
+  Tests for POST /webhook/gbif/occurrence
+
+  Valid (200 accepted):
+  - valid_full: full occurrence
+  - valid_minimal: minimal occurrence
+  - valid_datetime_offset: eventDate with a +02:00 offset
+
+  Invalid (202 drift, payload queued):
+  - invalid_event_date_range: eventDate as a range object
+  - invalid_renamed_coords: coordinates renamed to latitude/longitude
+  - invalid_missing_scientific_name: scientificName missing
+  - invalid_empty_json: vendor config sends an empty JSON object
+}

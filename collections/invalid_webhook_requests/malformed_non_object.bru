@@ -1,0 +1,27 @@
+meta {
+  name: Non-object JSON array
+  type: http
+  seq: 10
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: text
+  auth: none
+}
+
+docs {
+  Sends a JSON array instead of an object. Should be "bad request" (400).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:text {
+[1, 2, 3]
+}
+
+assert {
+  res.status: eq 400
+}

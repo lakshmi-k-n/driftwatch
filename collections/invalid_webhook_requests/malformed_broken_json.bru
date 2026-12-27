@@ -1,0 +1,27 @@
+meta {
+  name: Broken JSON text
+  type: http
+  seq: 9
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: text
+  auth: none
+}
+
+docs {
+  Sends text that is not valid JSON. Should be "bad request" (400).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:text {
+{not valid json
+}
+
+assert {
+  res.status: eq 400
+}

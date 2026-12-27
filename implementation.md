@@ -9,7 +9,7 @@ flowchart TD
     A["POST /webhook/{provider}/{endpoint}"] --> B["Load transform(payload)"]
     B --> C{"Runs without error?"}
     C -- yes --> D["Insert IngestedEvent → 200"]
-    C -- "no (drift)" --> E["Append raw payload to failed_queue.jsonl"]
+    C -- "no (drift)" --> E["Append drift entry to failed_queue.jsonl"]
     E --> F{"Lock or open PR exists?"}
     F -- yes --> G["202 · stay queued"]
     F -- no --> H["Drift agent: write new transform (≤3 tries)"]
@@ -54,7 +54,19 @@ Given `(provider, endpoint)`, imports the matching file and calls `transform(pay
 On success, insert an `IngestedEvent` row — provider, endpoint, received time, and the transformed business fields.
 
 ### 5. Failure log (recovery queue)
-On drift, append the raw payload to `failed_queue.jsonl`. After a fix merges, the queued payloads are replayed through the new transformation and inserted as `IngestedEvent` rows (a small script or manual step). The log — not the provider's retries — is the recovery mechanism.
+On drift, append one JSON line to `failed_queue.jsonl`:
+
+```json
+{
+  "queued_at": "2026-12-27T16:30:00+00:00",
+  "provider": "birdnetpi",
+  "endpoint": "detection",
+  "payload": {"...": "the raw webhook payload as received"},
+  "error": "the transform error/traceback that caused the drift"
+}
+```
+
+After a fix merges, the queued payloads are replayed through the new transformation and inserted as `IngestedEvent` rows (a small script or manual step). The log — not the provider's retries — is the recovery mechanism.
 
 Capacity: a JSONL file holds as much as disk — more than enough here, since failures only happen on drift (rare, tens of entries at a time). It needs a simple size cap/rotation to avoid unbounded growth; a real queue (Redis/SQS) is only warranted at much higher failure volumes.
 
@@ -84,14 +96,14 @@ flowchart TD
     C --> D{"Runs without error?"}
     D -- yes --> E["Insert IngestedEvent"]
     E --> F["200 accepted"]
-    D -- "no (drift)" --> G["Append raw payload to failed_queue.jsonl"]
+    D -- "no (drift)" --> G["Append drift entry to failed_queue.jsonl"]
     G --> H["Lock / PR guard (sub-flow)"]
     H --> I["202 drift · queued"]
 ```
 
 - `404` if no transformation file exists for `(provider, endpoint)`.
 - On success: insert an `IngestedEvent` row and return `200`.
-- On exception (drift): log the error/traceback (it is passed to the drift agent), append the raw payload as one JSON line to `failed_queue.jsonl`, run the guard, and return `202` with drift status. The payload is never re-appended — it stays queued until replay after a merge.
+- On exception (drift): log the error/traceback (it is passed to the drift agent), append an entry (queued_at UTC, provider, endpoint, raw payload, error) as one JSON line to `failed_queue.jsonl`, run the guard, and return `202`. The payload is never re-appended — it stays queued until replay after a merge.
 - The file needs a simple size cap/rotation so it cannot grow without bound.
 
 ### Lock / PR guard
@@ -141,9 +153,9 @@ When `transform(payload)` raises, the drift agent runs a bounded loop. **Docs ar
 ```mermaid
 flowchart TD
     A["Start (lock held)"] --> B["Gather context: error log/traceback, broken payload, current transform, cached docs + links, recent accepted payloads"]
-    B --> Q{"Drift or bug? (agent reviews the error log)"}
-    Q -- "bug / not drift" --> Q1["Log error · stop loop · release lock"]
-    Q -- drift --> C["Prompt LLM: write new transform(payload)"]
+    B --> Q{"Can a transform change plausibly fix this?"}
+    Q -- "no / suspicious" --> Q1["Log error · stop loop · release lock"]
+    Q -- "yes → drift" --> C["Prompt LLM: write new transform(payload)"]
     C --> D["Verify in isolation (see sub-flow)"]
     D --> E{"Passed?"}
     E -- yes --> I["Open PR (also commits refreshed docs if fetched)"]
@@ -157,7 +169,16 @@ flowchart TD
 ```
 
 1. **Gather context (attempt 1, no fetch)** — the error log/traceback from the failed transform, the broken payload, the current transformation file, the cached docs, and a few recently-accepted payloads (if any).
-2. **Validate: drift, not a bug** — the agent reviews the error log first. If this is a payload-schema drift, continue. If it looks like a bug (or an unrelated error, not a payload change), the agent logs the error, stops the loop, keeps the old transformation, and releases the lock — no retries, no PR.
+2. **Validate: can a transform change plausibly fix this?** — the agent reviews the error log and the payload first:
+   - **Yes → drift** — the payload schema changed → continue with the fix loop.
+   - **No → suspicious / vendor-side issue** — the agent logs the error, stops the loop, keeps the old transformation, releases the lock — no retries, no PR. Examples:
+     - empty JSON payload `{}` (vendor config is broken)
+     - no recognizable fields at all (random keys, or `{"status": "error", "message": ...}` — their error response, not data)
+     - all values `null` / wrong types everywhere (looks like a serialization bug, not a rename)
+     - numbers wildly out of range (lat `999`, timestamps in 1970 or 2100)
+     - payload clearly for a different event/provider (wrong webhook URL configured)
+     - extremely large payload (an HTML page or full dump, not an event)
+   - **Internal bug (our code)** — an error outside `transform()` (e.g. DB write, queue append, guard) never reaches the agent: the webhook's `try` covers only the transform + validation, so it raises → 500, not queued, no loop.
 3. **Ask the LLM** — *"Here is the broken payload, the current transformation, and the vendor docs. Write a new `transform(payload)` function that converts this payload into the target model."*
 4. **Verify in isolation** — write the proposed code to a temp file and execute it against the broken payload in a sandboxed subprocess (no network, no DB). Check: did it run without error, and does the output match `TargetRecord`?
 5. **Fetch live docs on failure** — if verification fails and live docs haven't been fetched yet, fetch them from the links stored in the endpoint config (convert HTML → text) and re-prompt with the fresh schema. If the fetch fails (network/rate limit), fall back to the cached docs and continue.
@@ -228,7 +249,7 @@ The same token is used for the guard's open-PR check: `GET /repos/{owner}/{repo}
 
 ### Replay after merge
 
-When a fix PR is merged, the server is restarted (so the new transformation module is loaded), and the queued payloads in `failed_queue.jsonl` are replayed: each is run through the new transformation, and on success is inserted as an `IngestedEvent` and removed from the queue. This is a small script (or a manual step) — not a background worker. Payloads that still fail stay queued.
+When a fix PR is merged, the server is restarted (so the new transformation module is loaded), and the queued entries in `failed_queue.jsonl` are replayed: each entry's `payload` is run through the new transformation, and on success is inserted as an `IngestedEvent` and its line removed from the queue. This is a small script (or a manual step) — not a background worker. Payloads that still fail stay queued.
 
 ```mermaid
 flowchart TD
@@ -267,9 +288,10 @@ flowchart TD
 |---|---|---|
 | `POST` | `/webhook/{provider}/{endpoint}` | Ingest a vendor payload |
 
-Responses:
-- `200` `{"status": "accepted"}`
-- `202` `{"status": "drift", "pr": "<url> | null"}` — accepted and queued in `failed_queue.jsonl`; replayed when the fix merges
+Responses are status codes only (no body):
+- `200` accepted
+- `202` drift — payload queued in `failed_queue.jsonl`; replayed when the fix merges
+- `400` malformed request body
 - `404` unknown endpoint
 
 Approval and rejection happen on GitHub (review/merge), not through the API.
@@ -411,6 +433,7 @@ Flat — no subfolders except `transformations/`, `migrations/` and `tests/`. Na
 ```
 main.py                       # FastAPI app + webhook route + merge webhook route
 transform_runner.py           # loads + calls the right transformation file
+guard.py                      # lock / PR guard (one loop, one pending fix per endpoint)
 drift_agent.py                # AI proposal loop
 github_pr.py                  # GitHub branch/PR creation
 replay_failures.py            # replay the failed queue after merge
