@@ -61,7 +61,7 @@ Env vars (see `.env.example`): `GITHUB_TOKEN`, `GITHUB_REPO`, `GITHUB_API_URL`,
 - [x] 3. Transformations + runner
 - [x] 4. Webhook ingest + migrations
 - [x] 5. Lock / PR guard
-- [ ] 6. Drift agent
+- [x] 6. Drift agent
 - [ ] 7. PR creation
 - [ ] 8. Replay
 - [ ] 9. Remaining tests

@@ -13,10 +13,14 @@ import time
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 
 from drift_agent import run_drift_agent
 
 logger = logging.getLogger("guard")
+
+# Load GITHUB_* settings from .env when present.
+load_dotenv()
 
 # Project root; lock files live here next to the app files.
 PROJECT_ROOT = Path(__file__).resolve().parent
