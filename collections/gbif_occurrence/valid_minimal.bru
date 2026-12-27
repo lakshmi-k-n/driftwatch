@@ -1,0 +1,34 @@
+meta {
+  name: Valid minimal
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:8011/webhook/gbif/occurrence
+  body: json
+  auth: none
+}
+
+docs {
+  Minimal occurrence: no common name, only required fields. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "key": 1,
+    "scientificName": "Turdus merula",
+    "decimalLatitude": 51.5,
+    "decimalLongitude": -0.12,
+    "eventDate": "2026-04-12"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

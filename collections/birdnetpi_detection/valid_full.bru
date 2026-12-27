@@ -1,0 +1,42 @@
+meta {
+  name: Valid full
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  A full BirdNET-Pi detection with all template fields. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "Common_Name": "Common Blackbird",
+    "Scientific_Name": "Turdus merula",
+    "Confidence_Score": "0.8049",
+    "Date": "2026-05-01",
+    "Time": "08:30:00",
+    "Latitude": "43.62",
+    "Longitude": "5.28",
+    "link": "http://birdnetpi.local/123",
+    "Week": "18",
+    "Minimum_Confidence": "0.7",
+    "Sigmoid_Sensitivity": "1.0",
+    "Overlap": "0.0",
+    "Image": "https://example.org/blackbird.jpg"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

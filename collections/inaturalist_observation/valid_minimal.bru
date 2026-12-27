@@ -1,0 +1,37 @@
+meta {
+  name: Valid minimal
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:8011/webhook/inaturalist/observation
+  body: json
+  auth: none
+}
+
+docs {
+  Minimal observation: species name via taxon, common name via species_guess. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": 1,
+    "species_guess": "Blackbird",
+    "observed_on": "2026-05-02",
+    "latitude": 43.62,
+    "longitude": 5.28,
+    "taxon": {
+      "name": "Turdus merula"
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

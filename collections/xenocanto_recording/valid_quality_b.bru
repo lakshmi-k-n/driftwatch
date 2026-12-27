@@ -1,0 +1,39 @@
+meta {
+  name: Valid quality b
+  type: http
+  seq: 3
+}
+
+post {
+  url: http://localhost:8011/webhook/xenocanto/recording
+  body: json
+  auth: none
+}
+
+docs {
+  Recording with quality grade B. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": "2",
+    "gen": "Corvus",
+    "sp": "corone",
+    "en": "Carrion Crow",
+    "lat": "48.85",
+    "lng": "2.35",
+    "date": "2026-03-17",
+    "time": "18:20",
+    "q": "B",
+    "url": "https://xeno-canto.org/2"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

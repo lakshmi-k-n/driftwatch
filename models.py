@@ -5,12 +5,31 @@ plus one ``BirdData`` row holding the structured target-model fields.
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String, create_engine
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
 # Base class for all ORM models in this project.
 Base = declarative_base()
+
+# SQLite database file at the project root.
+# Tables are created/upgraded by Alembic migrations (migrations/), not by the app.
+DATABASE_URL = "sqlite:///./ingested.db"
+
+# check_same_thread=False lets the connection be used across FastAPI worker threads.
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+
+# Session factory: one session per webhook request.
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def get_session():
+    """FastAPI dependency that yields a DB session and closes it afterwards."""
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
 
 
 def utcnow() -> datetime:

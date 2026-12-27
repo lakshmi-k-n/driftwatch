@@ -1,0 +1,37 @@
+meta {
+  name: Invalid renamed fields
+  type: http
+  seq: 4
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  Provider renamed fields to lowercase (snake_case). Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "common_name": "Common Blackbird",
+    "scientific_name": "Turdus merula",
+    "confidence_score": "0.8049",
+    "date": "2026-05-01",
+    "time": "08:30:00",
+    "latitude": "43.62",
+    "longitude": "5.28",
+    "link": "http://birdnetpi.local/124"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

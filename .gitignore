@@ -1,4 +1,5 @@
 .env
+self-healing-webhook-pipeline-v2-venv/
 *.db
 *.jsonl
 *.lock

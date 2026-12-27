@@ -1,0 +1,35 @@
+meta {
+  name: Invalid missing latitude
+  type: http
+  seq: 5
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  Latitude is missing. Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "Common_Name": "Common Blackbird",
+    "Scientific_Name": "Turdus merula",
+    "Confidence_Score": "0.8049",
+    "Date": "2026-05-01",
+    "Time": "08:30:00",
+    "Longitude": "5.28"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

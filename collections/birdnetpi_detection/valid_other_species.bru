@@ -1,0 +1,37 @@
+meta {
+  name: Valid other species
+  type: http
+  seq: 3
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  A different bird: Carrion Crow, with common name and link. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "Common_Name": "Carrion Crow",
+    "Scientific_Name": "Corvus corone",
+    "Confidence_Score": "0.75",
+    "Date": "2026-05-03",
+    "Time": "06:15:00",
+    "Latitude": "52.52",
+    "Longitude": "13.405",
+    "link": "http://birdnetpi.local/456"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

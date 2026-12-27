@@ -1,0 +1,34 @@
+meta {
+  name: Invalid renamed coords
+  type: http
+  seq: 5
+}
+
+post {
+  url: http://localhost:8011/webhook/gbif/occurrence
+  body: json
+  auth: none
+}
+
+docs {
+  Coordinates renamed to latitude/longitude. Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "key": 4,
+    "scientificName": "Turdus merula",
+    "latitude": 51.5,
+    "longitude": -0.12,
+    "eventDate": "2026-04-12"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

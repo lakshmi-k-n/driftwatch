@@ -1,0 +1,35 @@
+meta {
+  name: Invalid merged name
+  type: http
+  seq: 5
+}
+
+post {
+  url: http://localhost:8011/webhook/xenocanto/recording
+  body: json
+  auth: none
+}
+
+docs {
+  Provider replaced gen/sp with one name field. Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": "4",
+    "name": "Turdus merula",
+    "lat": "52.0907",
+    "lng": "5.1214",
+    "date": "2026-03-15",
+    "time": "06:45"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

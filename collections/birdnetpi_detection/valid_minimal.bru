@@ -1,0 +1,35 @@
+meta {
+  name: Valid minimal
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  Minimal BirdNET-Pi payload: only the fields the transform needs. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "Scientific_Name": "Corvus corone",
+    "Confidence_Score": "0.9123",
+    "Date": "2026-05-02",
+    "Time": "17:10:00",
+    "Latitude": "51.5074",
+    "Longitude": "-0.1278"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

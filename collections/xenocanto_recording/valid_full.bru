@@ -1,0 +1,41 @@
+meta {
+  name: Valid full
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://localhost:8011/webhook/xenocanto/recording
+  body: json
+  auth: none
+}
+
+docs {
+  A full Xeno-canto recording. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": "123456",
+    "gen": "Turdus",
+    "sp": "merula",
+    "en": "Common Blackbird",
+    "rec": "John Doe",
+    "lat": "52.0907",
+    "lng": "5.1214",
+    "date": "2026-03-15",
+    "time": "06:45",
+    "type": "song",
+    "q": "A",
+    "url": "https://xeno-canto.org/123456"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

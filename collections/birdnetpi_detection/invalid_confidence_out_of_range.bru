@@ -1,0 +1,36 @@
+meta {
+  name: Invalid confidence out of range
+  type: http
+  seq: 6
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: json
+  auth: none
+}
+
+docs {
+  Confidence score is 1.5 (max is 1). Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "Common_Name": "Common Blackbird",
+    "Scientific_Name": "Turdus merula",
+    "Confidence_Score": "1.5",
+    "Date": "2026-05-01",
+    "Time": "08:30:00",
+    "Latitude": "43.62",
+    "Longitude": "5.28"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Unknown endpoint
+  type: http
+  seq: 7
+}
+
+post {
+  url: http://localhost:8011/webhook/nope/x
+  body: json
+  auth: none
+}
+
+docs {
+  This provider/endpoint does not exist. Should be "not found" (404).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "whatever": 1
+  }
+}
+
+assert {
+  res.status: eq 404
+}

@@ -1,0 +1,37 @@
+meta {
+  name: Invalid numeric quality
+  type: http
+  seq: 4
+}
+
+post {
+  url: http://localhost:8011/webhook/xenocanto/recording
+  body: json
+  auth: none
+}
+
+docs {
+  Quality is a number (3) instead of a letter grade. Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": "3",
+    "gen": "Turdus",
+    "sp": "merula",
+    "lat": "52.0907",
+    "lng": "5.1214",
+    "date": "2026-03-15",
+    "time": "06:45",
+    "q": 3
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

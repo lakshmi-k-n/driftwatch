@@ -1,0 +1,38 @@
+meta {
+  name: Valid full
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://localhost:8011/webhook/gbif/occurrence
+  body: json
+  auth: none
+}
+
+docs {
+  A full GBIF occurrence record. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "key": 4400123456,
+    "scientificName": "Turdus merula Linnaeus, 1758",
+    "vernacularName": "Eurasian Blackbird",
+    "decimalLatitude": 51.5074,
+    "decimalLongitude": -0.1278,
+    "eventDate": "2026-04-12",
+    "occurrenceStatus": "PRESENT",
+    "basisOfRecord": "HUMAN_OBSERVATION",
+    "datasetKey": "4fa7b334-ce0d-4e88-aaae-2e0c138d049e"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

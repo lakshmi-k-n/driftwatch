@@ -406,7 +406,7 @@ class BirdData(Base):
 
 ## Project layout
 
-Flat — no subfolders except `transformations/` and `tests/`. Naming standard: `<provider>_<endpoint>.py` inside `transformations/`, `<provider>_<endpoint>_doc.md` at root.
+Flat — no subfolders except `transformations/`, `migrations/` and `tests/`. Naming standard: `<provider>_<endpoint>.py` inside `transformations/`, `<provider>_<endpoint>_doc.md` at root.
 
 ```
 main.py                       # FastAPI app + webhook route + merge webhook route
@@ -415,7 +415,9 @@ drift_agent.py                # AI proposal loop
 github_pr.py                  # GitHub branch/PR creation
 replay_failures.py            # replay the failed queue after merge
 target_record.py              # TargetRecord
-models.py                     # IngestedEvent (SQLite)
+models.py                     # IngestedEvent + BirdData (SQLite)
+alembic.ini                   # Alembic config
+migrations/                   # Alembic migrations (schema created/upgraded here)
 inaturalist_observation_doc.md    # vendor docs (links + cached snapshot)
 gbif_occurrence_doc.md            # vendor docs
 xenocanto_recording_doc.md        # vendor docs
@@ -457,10 +459,10 @@ Deferred improvements and open possibilities — none of these block the MVP.
 4. **Failed queue cap/rotation** — bound `failed_queue.jsonl` growth with a size cap/rotation.
 5. **Payload dedupe** — identical payloads currently append twice; dedupe by provider event id later.
 6. **Live provider senders** — today the tests simulate webhook payloads; swap in live providers later without changing the ingest contract.
-7. **Merge trigger + output validation** — still open, see "Design decisions to make" (#2, #3).
+7. **Merge trigger** — still open, see "Design decisions to make" (#3).
 
 ## Design decisions to make
 
 1. ~~**When a merge takes effect**~~ — **decided:** transformation modules are loaded at startup; a merged PR takes effect after the server is restarted.
-2. **Output validation** — check `transform()` output against `TargetRecord`, or is "ran without error" enough since a human reviews the PR?
+2. ~~**Output validation**~~ — **decided:** `transform()` output is validated with `TargetRecord.model_validate()`; a validation failure counts as drift.
 3. **Merge trigger for replay** — GitHub webhook (shown above), manual script after merge, or GitHub Actions workflow?

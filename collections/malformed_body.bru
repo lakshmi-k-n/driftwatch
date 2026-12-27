@@ -1,0 +1,23 @@
+meta {
+  name: Malformed body
+  type: http
+  seq: 8
+}
+
+post {
+  url: http://localhost:8011/webhook/birdnetpi/detection
+  body: none
+  auth: none
+}
+
+docs {
+  Sends an empty body on purpose. Should be "bad request" (400).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+assert {
+  res.status: eq 400
+}

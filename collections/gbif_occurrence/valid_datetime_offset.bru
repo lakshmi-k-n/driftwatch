@@ -1,0 +1,35 @@
+meta {
+  name: Valid datetime offset
+  type: http
+  seq: 3
+}
+
+post {
+  url: http://localhost:8011/webhook/gbif/occurrence
+  body: json
+  auth: none
+}
+
+docs {
+  Occurrence with a time zone offset (+02:00) in eventDate — app converts it to UTC. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "key": 2,
+    "scientificName": "Corvus corone Linnaeus, 1758",
+    "vernacularName": "Carrion Crow",
+    "decimalLatitude": 48.85,
+    "decimalLongitude": 2.35,
+    "eventDate": "2026-04-13T10:30:00+02:00"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

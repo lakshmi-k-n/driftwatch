@@ -1,0 +1,35 @@
+meta {
+  name: Invalid missing date
+  type: http
+  seq: 6
+}
+
+post {
+  url: http://localhost:8011/webhook/xenocanto/recording
+  body: json
+  auth: none
+}
+
+docs {
+  The date field is missing. Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": "5",
+    "gen": "Turdus",
+    "sp": "merula",
+    "lat": "52.0907",
+    "lng": "5.1214",
+    "time": "06:45"
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}

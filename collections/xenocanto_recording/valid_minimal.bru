@@ -1,0 +1,36 @@
+meta {
+  name: Valid minimal
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:8011/webhook/xenocanto/recording
+  body: json
+  auth: none
+}
+
+docs {
+  Minimal recording: no English name, no quality, no url. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": "1",
+    "gen": "Turdus",
+    "sp": "merula",
+    "lat": "52.0907",
+    "lng": "5.1214",
+    "date": "2026-03-16",
+    "time": "07:00"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

@@ -1,0 +1,48 @@
+meta {
+  name: Valid full
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://localhost:8011/webhook/inaturalist/observation
+  body: json
+  auth: none
+}
+
+docs {
+  A full iNaturalist observation with metadata. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": 12345678,
+    "species_guess": "Eurasian Blackbird",
+    "observed_on": "2026-05-01",
+    "time_observed_at": "2026-05-01T08:30:00+02:00",
+    "latitude": 43.62,
+    "longitude": 5.28,
+    "place_guess": "Montpellier, France",
+    "quality_grade": "research",
+    "taxon": {
+      "id": 12716,
+      "name": "Turdus merula",
+      "rank": "species",
+      "preferred_common_name": "Eurasian Blackbird"
+    },
+    "user": {
+      "id": 42,
+      "login": "birdwatcher"
+    },
+    "uri": "https://www.inaturalist.org/observations/12345678"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

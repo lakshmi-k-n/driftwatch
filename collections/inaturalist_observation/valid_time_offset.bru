@@ -1,0 +1,38 @@
+meta {
+  name: Valid time offset
+  type: http
+  seq: 3
+}
+
+post {
+  url: http://localhost:8011/webhook/inaturalist/observation
+  body: json
+  auth: none
+}
+
+docs {
+  Observation with a time zone offset (+02:00) — app converts it to UTC. Should be accepted (200).
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": 2,
+    "observed_on": "2026-05-03",
+    "time_observed_at": "2026-05-03T06:15:00+02:00",
+    "latitude": 48.85,
+    "longitude": 2.35,
+    "taxon": {
+      "name": "Corvus corone",
+      "preferred_common_name": "Carrion Crow"
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq accepted
+}

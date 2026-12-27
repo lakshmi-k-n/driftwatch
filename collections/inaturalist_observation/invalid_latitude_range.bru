@@ -1,0 +1,36 @@
+meta {
+  name: Invalid latitude range
+  type: http
+  seq: 6
+}
+
+post {
+  url: http://localhost:8011/webhook/inaturalist/observation
+  body: json
+  auth: none
+}
+
+docs {
+  Latitude 999 is out of range. Should be drift (202) and get queued.
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "id": 5,
+    "observed_on": "2026-05-01",
+    "latitude": 999,
+    "longitude": 5.28,
+    "taxon": {
+      "name": "Turdus merula"
+    }
+  }
+}
+
+assert {
+  res.status: eq 202
+  res.body.status: eq drift
+}
