@@ -434,7 +434,11 @@ Flat — no subfolders except `transformations/`, `migrations/`, `endpoint_docs/
 main.py                       # FastAPI app + webhook route + merge webhook route
 transform_runner.py           # loads + calls the right transformation file
 guard.py                      # lock / PR guard (one loop, one pending fix per endpoint)
-drift_agent.py                # AI proposal loop
+drift_analysis/               # drift agent package
+drift_analysis/__init__.py    # exports run_drift_agent
+drift_analysis/core.py        # classify, propose, verify, main loop
+drift_analysis/prompts.py     # all LLM prompts
+drift_analysis/utils.py       # paths, LLM client, docs fetch, helpers
 github_pr.py                  # GitHub branch/PR creation
 replay_failures.py            # replay the failed queue after merge
 target_record.py              # TargetRecord

@@ -1,11 +1,11 @@
-"""Unit tests for the drift agent (item 6, drift_agent.py)."""
+"""Unit tests for drift analysis (item 6, drift_analysis package)."""
 import json
 from datetime import datetime, timezone
 
 import httpx
 import pytest
 
-import drift_agent
+from drift_analysis import core, utils
 import github_pr
 
 BIRDNET_PAYLOAD = {
@@ -59,24 +59,24 @@ class FakeResponse:
 
 
 def test_parse_json_reply_plain_and_fenced():
-    assert drift_agent.parse_json_reply('{"transform_fixable": true}') == {"transform_fixable": True}
+    assert utils.parse_json_reply('{"transform_fixable": true}') == {"transform_fixable": True}
     fenced = '```json\n{"transform_fixable": false, "reason": "empty"}\n```'
-    assert drift_agent.parse_json_reply(fenced)["transform_fixable"] is False
+    assert utils.parse_json_reply(fenced)["transform_fixable"] is False
 
 
 def test_parse_json_reply_without_json_raises():
     with pytest.raises(ValueError):
-        drift_agent.parse_json_reply("no json here")
+        utils.parse_json_reply("no json here")
 
 
 def test_extract_python_code_strips_fences():
-    assert drift_agent.extract_python_code("```python\ndef transform(p): ...\n```") == "def transform(p): ..."
-    assert drift_agent.extract_python_code("def transform(p): ...") == "def transform(p): ..."
+    assert utils.extract_python_code("```python\ndef transform(p): ...\n```") == "def transform(p): ..."
+    assert utils.extract_python_code("def transform(p): ...") == "def transform(p): ..."
 
 
 def test_strip_html_removes_tags_scripts_and_unescapes():
     html = "<html><style>x{}</style><script>alert(1)</script><body><h1>Docs &amp; schema</h1></body></html>"
-    text = drift_agent.strip_html(html)
+    text = utils.strip_html(html)
     assert "Docs & schema" in text
     assert "alert" not in text
     assert "<" not in text
@@ -90,7 +90,7 @@ def test_extract_doc_links_reads_sources_block():
         "## Example payload\n"
         "{\"uri\": \"https://should-not-be-a-source.example\"}\n"
     )
-    assert drift_agent.extract_doc_links(doc) == [
+    assert utils.extract_doc_links(doc) == [
         "https://api.example.org/docs",
         "https://example.org/reference",
     ]
@@ -99,29 +99,29 @@ def test_extract_doc_links_reads_sources_block():
 def test_fetch_live_docs_returns_text_from_links(tmp_path, monkeypatch):
     doc_file = tmp_path / "birdnetpi_detection_doc.md"
     doc_file.write_text("Sources:\n- https://docs.example.org/one\n")
-    monkeypatch.setattr(drift_agent, "docs_path", lambda p, e: doc_file)
+    monkeypatch.setattr(utils, "docs_path", lambda p, e: doc_file)
     monkeypatch.setattr(
-        drift_agent.httpx, "get",
+        utils.httpx, "get",
         lambda url, **kw: FakeResponse("<html><body><p>Fresh docs</p></body></html>"),
     )
-    assert drift_agent.fetch_live_docs("birdnetpi", "detection") == "Fresh docs"
+    assert utils.fetch_live_docs("birdnetpi", "detection") == "Fresh docs"
 
 
 def test_fetch_live_docs_returns_none_on_http_error(tmp_path, monkeypatch):
     doc_file = tmp_path / "birdnetpi_detection_doc.md"
     doc_file.write_text("Sources:\n- https://docs.example.org/one\n")
-    monkeypatch.setattr(drift_agent, "docs_path", lambda p, e: doc_file)
+    monkeypatch.setattr(utils, "docs_path", lambda p, e: doc_file)
 
     def broken_get(url, **kw):
         raise httpx.ConnectError("down")
 
-    monkeypatch.setattr(drift_agent.httpx, "get", broken_get)
-    assert drift_agent.fetch_live_docs("birdnetpi", "detection") is None
+    monkeypatch.setattr(utils.httpx, "get", broken_get)
+    assert utils.fetch_live_docs("birdnetpi", "detection") is None
 
 
 def test_fetch_live_docs_missing_docs_file_returns_none(tmp_path, monkeypatch):
-    monkeypatch.setattr(drift_agent, "docs_path", lambda p, e: tmp_path / "missing.md")
-    assert drift_agent.fetch_live_docs("x", "y") is None
+    monkeypatch.setattr(utils, "docs_path", lambda p, e: tmp_path / "missing.md")
+    assert utils.fetch_live_docs("x", "y") is None
 
 
 # --------------------------------------------------------------------------
@@ -129,7 +129,7 @@ def test_fetch_live_docs_missing_docs_file_returns_none(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------
 
 def test_verify_proposal_passes_for_valid_code():
-    passed, detail = drift_agent.verify_proposal(GOOD_CODE, BIRDNET_PAYLOAD)
+    passed, detail = core.verify_proposal(GOOD_CODE, BIRDNET_PAYLOAD)
     assert passed is True
     record = json.loads(detail)
     assert record["species"] == "Turdus merula"
@@ -142,7 +142,7 @@ def test_verify_proposal_passes_for_valid_code():
     (BAD_CODE_SYNTAX, "SyntaxError"),
 ])
 def test_verify_proposal_fails_and_returns_error(code, expected_text):
-    passed, detail = drift_agent.verify_proposal(code, BIRDNET_PAYLOAD)
+    passed, detail = core.verify_proposal(code, BIRDNET_PAYLOAD)
     assert passed is False
     assert expected_text in detail
 
@@ -152,17 +152,17 @@ def test_verify_proposal_fails_and_returns_error(code, expected_text):
 # --------------------------------------------------------------------------
 
 def test_is_transform_fixable_true(monkeypatch):
-    monkeypatch.setattr(drift_agent, "call_llm",
+    monkeypatch.setattr(core, "call_llm",
                         lambda messages: '{"transform_fixable": true, "reason": "field renamed"}')
-    fixable, reason = drift_agent.is_transform_fixable({}, "KeyError", "code")
+    fixable, reason = core.is_transform_fixable({}, "KeyError", "code")
     assert fixable is True
     assert reason == "field renamed"
 
 
 def test_is_transform_fixable_false(monkeypatch):
-    monkeypatch.setattr(drift_agent, "call_llm",
+    monkeypatch.setattr(core, "call_llm",
                         lambda messages: '{"transform_fixable": false, "reason": "empty payload"}')
-    fixable, reason = drift_agent.is_transform_fixable({}, "KeyError", "code")
+    fixable, reason = core.is_transform_fixable({}, "KeyError", "code")
     assert fixable is False
     assert "empty" in reason
 
@@ -179,8 +179,9 @@ def agent_files(tmp_path, monkeypatch):
     docs_file = tmp_path / "birdnetpi_detection_doc.md"
     docs_file.write_text("Sources:\n- https://docs.example.org\nCACHED DOCS\n")
 
-    monkeypatch.setattr(drift_agent, "transformation_path", lambda p, e: transform_file)
-    monkeypatch.setattr(drift_agent, "docs_path", lambda p, e: docs_file)
+    monkeypatch.setattr(core, "transformation_path", lambda p, e: transform_file)
+    monkeypatch.setattr(utils, "docs_path", lambda p, e: docs_file)
+    monkeypatch.setattr(core, "docs_path", lambda p, e: docs_file)
     monkeypatch.setenv("LLM_API_KEY", "k")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.org/v1")
     monkeypatch.setenv("LLM_MODEL", "test-model")
@@ -190,12 +191,12 @@ def agent_files(tmp_path, monkeypatch):
 def test_run_drift_agent_skips_when_llm_not_configured(monkeypatch):
     for var in ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL"):
         monkeypatch.delenv(var, raising=False)
-    assert drift_agent.run_drift_agent("birdnetpi", "detection", {}, "err") is None
+    assert core.run_drift_agent("birdnetpi", "detection", {}, "err") is None
 
 
 def test_run_drift_agent_returns_none_without_transform_file(tmp_path, monkeypatch, agent_files):
-    monkeypatch.setattr(drift_agent, "transformation_path", lambda p, e: tmp_path / "missing.py")
-    assert drift_agent.run_drift_agent("birdnetpi", "detection", {}, "err") is None
+    monkeypatch.setattr(core, "transformation_path", lambda p, e: tmp_path / "missing.py")
+    assert core.run_drift_agent("birdnetpi", "detection", {}, "err") is None
 
 
 def test_run_drift_agent_stops_when_not_transform_fixable(agent_files, monkeypatch):
@@ -205,11 +206,11 @@ def test_run_drift_agent_stops_when_not_transform_fixable(agent_files, monkeypat
         calls.append(messages)
         return '{"transform_fixable": false, "reason": "vendor config error"}'
 
-    monkeypatch.setattr(drift_agent, "call_llm", fake_llm)
-    monkeypatch.setattr(drift_agent, "propose_transformation",
+    monkeypatch.setattr(core, "call_llm", fake_llm)
+    monkeypatch.setattr(core, "propose_transformation",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not propose")))
 
-    assert drift_agent.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
+    assert core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
     assert len(calls) == 1
 
 
@@ -220,9 +221,9 @@ def test_run_drift_agent_success_first_attempt(agent_files, monkeypatch):
             return '{"transform_fixable": true, "reason": "field renamed"}'
         return GOOD_CODE
 
-    monkeypatch.setattr(drift_agent, "call_llm", fake_llm)
+    monkeypatch.setattr(core, "call_llm", fake_llm)
     fetch_calls = []
-    monkeypatch.setattr(drift_agent, "fetch_live_docs",
+    monkeypatch.setattr(core, "fetch_live_docs",
                         lambda p, e: fetch_calls.append((p, e)) or "LIVE DOCS")
 
     pr_calls = []
@@ -234,7 +235,7 @@ def test_run_drift_agent_success_first_attempt(agent_files, monkeypatch):
 
     monkeypatch.setattr(github_pr, "create_fix_pr", fake_create_fix_pr)
 
-    result = drift_agent.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "KeyError")
+    result = core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "KeyError")
     assert result == "https://github.com/owner/repo/pull/7"
     assert len(pr_calls) == 1
     assert pr_calls[0]["provider"] == "birdnetpi"
@@ -255,13 +256,13 @@ def test_run_drift_agent_fetches_live_docs_after_failed_attempt(agent_files, mon
         # first proposal broken, second proposal good
         return BAD_CODE_KEYERROR if len(proposals) == 1 else GOOD_CODE
 
-    monkeypatch.setattr(drift_agent, "call_llm", fake_llm)
-    monkeypatch.setattr(drift_agent, "fetch_live_docs", lambda p, e: "LIVE DOCS TEXT")
+    monkeypatch.setattr(core, "call_llm", fake_llm)
+    monkeypatch.setattr(core, "fetch_live_docs", lambda p, e: "LIVE DOCS TEXT")
 
     pr_calls = []
     monkeypatch.setattr(github_pr, "create_fix_pr", lambda *a, **k: pr_calls.append(k) or "pr-url")
 
-    result = drift_agent.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "KeyError")
+    result = core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "KeyError")
     assert result == "pr-url"
     assert len(proposals) == 2
     assert "LIVE DOCS TEXT" in proposals[1]
@@ -276,14 +277,14 @@ def test_run_drift_agent_gives_up_after_max_attempts(agent_files, monkeypatch):
             return '{"transform_fixable": true, "reason": "drift"}'
         return BAD_CODE_KEYERROR
 
-    monkeypatch.setattr(drift_agent, "call_llm", fake_llm)
+    monkeypatch.setattr(core, "call_llm", fake_llm)
     fetch_calls = []
-    monkeypatch.setattr(drift_agent, "fetch_live_docs",
+    monkeypatch.setattr(core, "fetch_live_docs",
                         lambda p, e: fetch_calls.append(1) or None)
     monkeypatch.setattr(github_pr, "create_fix_pr",
                         lambda *a, **k: (_ for _ in ()).throw(AssertionError("no PR")))
 
-    assert drift_agent.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
+    assert core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
     assert len(fetch_calls) == 1                       # live docs fetched only once
 
 
@@ -297,11 +298,11 @@ def test_run_drift_agent_falls_back_to_cached_docs_when_fetch_fails(agent_files,
         proposals.append(messages[1]["content"])
         return BAD_CODE_KEYERROR if len(proposals) == 1 else GOOD_CODE
 
-    monkeypatch.setattr(drift_agent, "call_llm", fake_llm)
-    monkeypatch.setattr(drift_agent, "fetch_live_docs", lambda p, e: None)
+    monkeypatch.setattr(core, "call_llm", fake_llm)
+    monkeypatch.setattr(core, "fetch_live_docs", lambda p, e: None)
     monkeypatch.setattr(github_pr, "create_fix_pr", lambda *a, **k: "pr-url")
 
-    assert drift_agent.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") == "pr-url"
+    assert core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") == "pr-url"
     assert "CACHED DOCS" in proposals[1]
     assert len(proposals) == 2
 
@@ -335,7 +336,7 @@ def test_recent_accepted_records_returns_latest_rows(monkeypatch):
 
     monkeypatch.setattr(models, "SessionLocal", factory)
 
-    rows = drift_agent.recent_accepted_records(limit=2)
+    rows = utils.recent_accepted_records(limit=2)
     assert len(rows) == 2
     assert rows[0]["species"] == "Passer domesticus"        # newest first
     assert rows[0]["observed_at"].startswith("2026-05-01T08:30:00")
@@ -349,14 +350,14 @@ def test_recent_accepted_records_returns_empty_on_db_error(monkeypatch):
         raise RuntimeError("db unavailable")
 
     monkeypatch.setattr(models, "SessionLocal", broken_session)
-    assert drift_agent.recent_accepted_records() == []
+    assert utils.recent_accepted_records() == []
 
 
 def test_run_drift_agent_stops_on_malformed_classification_reply(agent_files, monkeypatch):
-    monkeypatch.setattr(drift_agent, "call_llm", lambda messages: "not json at all")
+    monkeypatch.setattr(core, "call_llm", lambda messages: "not json at all")
     propose_calls = []
-    monkeypatch.setattr(drift_agent, "propose_transformation",
+    monkeypatch.setattr(core, "propose_transformation",
                         lambda *a, **k: propose_calls.append(1) or GOOD_CODE)
 
-    assert drift_agent.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
+    assert core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
     assert propose_calls == []

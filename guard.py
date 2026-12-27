@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from drift_agent import run_drift_agent
+from drift_analysis import run_drift_agent
 
 logger = logging.getLogger("guard")
 
