@@ -202,6 +202,13 @@ flowchart TD
 
 **Safety:** the LLM's code is only ever executed in an isolated subprocess against the broken payload — never inside the app process, never against anything but sample data. It only becomes real code after a human merges the PR.
 
+#### Sandboxing (item 6.5)
+
+Two separate things to close:
+
+1. **Agent file access** — the LLM only ever sees the text we put in the prompt (broken payload, error log, current transform, cached/fetched docs, recent accepted records). It gets no tools and no filesystem access — it cannot read or touch other files.
+2. **Script verification sandbox** — `verify_proposal` runs the proposed code inside **bubblewrap** (`bwrap`): read-only binds for the system dirs, the venv and the project, a tmpfs `/tmp` for the temporary verify files, `--unshare-net` (no network), `--unshare-pid`, `--die-with-parent`. If `bwrap` is not available, fall back to a plain subprocess and log a warning. Tests: isolation checks (e.g. reading `/etc/passwd` fails inside the sandbox, network connect fails).
+
 ### PR creation
 
 Once a proposal verifies successfully:
@@ -472,7 +479,8 @@ tests/
 3. **Transformations** — 4 provider files + `transform_runner.py`
 4. **Webhook ingest** — `main.py` (FastAPI), SQLite store, `failed_queue.jsonl`
 5. **Lock / PR guard** — lock files, open-PR check
-6. **Drift agent** — LLM loop, sandboxed verification, docs fetch fallback
+6. **Drift agent** — LLM loop, verification, docs fetch fallback
+6.5 **Sandboxing** — (1) AI agent only sees prompt text, no file access; (2) `verify_proposal` runs in bubblewrap (read-only binds, tmpfs `/tmp`, `--unshare-net`, `--die-with-parent`), fallback + warning, isolation tests
 7. **PR creation** — `github_pr.py` (branch/commit/push/PR)
 8. **Replay** — `replay_failures.py` + merge webhook route
 9. **Tests** — payload fixtures + the case set

@@ -5,6 +5,7 @@ Called by the lock/PR guard with a failed payload and its error log.
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,11 +108,58 @@ print(record.model_dump_json())
 """
 
 
+def sandbox_command(verifier: Path, code_file: Path, payload_file: Path, tmp_path: Path) -> tuple[list[str], dict | None]:
+    """Build the (command, env) that runs the verifier.
+
+    Uses bubblewrap when available: the process then has no network, no host
+    files, read-only project at /app and only the temp dir writable at /work.
+    Falls back to a plain subprocess otherwise (logged as a warning).
+    """
+    bwrap = shutil.which("bwrap")
+    try:
+        python_inside = f"/app/{Path(sys.executable).relative_to(PROJECT_ROOT).as_posix()}"
+    except ValueError:
+        python_inside = None
+
+    if bwrap and python_inside:
+        cmd = [
+            bwrap,
+            "--ro-bind", "/usr", "/usr",
+            "--ro-bind", "/lib", "/lib",
+            "--ro-bind", "/lib64", "/lib64",
+            "--ro-bind", "/bin", "/bin",
+            "--ro-bind", "/sbin", "/sbin",
+            "--dev", "/dev",
+            "--proc", "/proc",
+            "--tmpfs", "/tmp",
+            "--unshare-net",
+            "--unshare-pid",
+            "--die-with-parent",
+            "--clearenv",
+            "--setenv", "PATH", os.environ.get("PATH", "/usr/bin:/bin"),
+            "--setenv", "PYTHONPATH", "/app",
+            "--ro-bind", str(PROJECT_ROOT), "/app",
+            "--bind", str(tmp_path), "/work",
+            "--chdir", "/work",
+            python_inside,
+            "/work/verify.py", "/work/proposed_transform.py", "/work/payload.json",
+        ]
+        return cmd, None
+
+    if not bwrap:
+        logger.warning("bwrap not available — verification runs in a plain subprocess")
+    else:
+        logger.warning("Python interpreter outside the project — plain subprocess verification")
+    env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(PROJECT_ROOT)}
+    return ([sys.executable, str(verifier), str(code_file), str(payload_file)], env)
+
+
 def verify_proposal(code: str, payload: dict) -> tuple[bool, str]:
     """Run the proposed transform on the payload in an isolated subprocess.
 
-    The subprocess runs in a temp folder with a minimal environment (no app
-    env vars / DB access). Returns (passed, error_traceback_or_record_json).
+    Sandboxed (bubblewrap: no network, no host files) when possible; otherwise
+    a plain subprocess with a minimal environment. Returns
+    (passed, error_traceback_or_record_json).
     """
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -122,17 +170,14 @@ def verify_proposal(code: str, payload: dict) -> tuple[bool, str]:
         payload_file.write_text(json.dumps(payload, default=str), encoding="utf-8")
         verifier_file.write_text(VERIFY_SCRIPT, encoding="utf-8")
 
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "PYTHONPATH": str(PROJECT_ROOT),
-        }
+        cmd, env = sandbox_command(verifier_file, code_file, payload_file, tmp_path)
         try:
             proc = subprocess.run(
-                [sys.executable, str(verifier_file), str(code_file), str(payload_file)],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=VERIFY_TIMEOUT_SECONDS,
-                cwd=tmp,
+                cwd=tmp_path,
                 env=env,
             )
         except subprocess.TimeoutExpired:
@@ -202,6 +247,7 @@ def run_drift_agent(provider: str, endpoint: str, payload: dict, error_log: str)
             return create_fix_pr(
                 provider, endpoint, proposed_code, payload, error_log,
                 refreshed_docs=refreshed_docs,
+                old_code=current_code,
             )
 
         prior_failures.append(detail)

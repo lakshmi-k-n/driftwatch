@@ -1,6 +1,8 @@
 """Unit tests for drift analysis (item 6, drift_analysis package)."""
 import json
+import shutil
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -228,9 +230,10 @@ def test_run_drift_agent_success_first_attempt(agent_files, monkeypatch):
 
     pr_calls = []
 
-    def fake_create_fix_pr(provider, endpoint, new_code, payload, error_log, refreshed_docs=None):
+    def fake_create_fix_pr(provider, endpoint, new_code, payload, error_log, refreshed_docs=None, old_code=None):
         pr_calls.append(dict(provider=provider, endpoint=endpoint, new_code=new_code,
-                             payload=payload, error_log=error_log, refreshed_docs=refreshed_docs))
+                             payload=payload, error_log=error_log, refreshed_docs=refreshed_docs,
+                             old_code=old_code))
         return "https://github.com/owner/repo/pull/7"
 
     monkeypatch.setattr(github_pr, "create_fix_pr", fake_create_fix_pr)
@@ -242,6 +245,7 @@ def test_run_drift_agent_success_first_attempt(agent_files, monkeypatch):
     assert pr_calls[0]["endpoint"] == "detection"
     assert pr_calls[0]["new_code"] == GOOD_CODE.strip()
     assert pr_calls[0]["refreshed_docs"] is None      # no fetch was needed
+    assert pr_calls[0]["old_code"] == "# old transform code\n"   # old file passed along
     assert fetch_calls == []
 
 
@@ -361,3 +365,57 @@ def test_run_drift_agent_stops_on_malformed_classification_reply(agent_files, mo
 
     assert core.run_drift_agent("birdnetpi", "detection", BIRDNET_PAYLOAD, "err") is None
     assert propose_calls == []
+
+
+# --------------------------------------------------------------------------
+# Sandbox isolation (item 6.5)
+# --------------------------------------------------------------------------
+
+BWRAP_AVAILABLE = bool(shutil.which("bwrap"))
+
+READ_ETC_CODE = """def transform(payload: dict) -> dict:
+    open('/etc/passwd').read()
+    return {"species": "x", "latitude": 1, "longitude": 2,
+            "observed_at": "2026-05-01", "source": "s"}
+"""
+
+NETWORK_CODE = """import socket
+
+def transform(payload: dict) -> dict:
+    socket.create_connection(('8.8.8.8', 53), timeout=3)
+    return {"species": "x", "latitude": 1, "longitude": 2,
+            "observed_at": "2026-05-01", "source": "s"}
+"""
+
+
+@pytest.mark.skipif(not BWRAP_AVAILABLE, reason="bwrap not available")
+def test_verify_proposal_sandbox_blocks_host_files():
+    passed, detail = core.verify_proposal(READ_ETC_CODE, BIRDNET_PAYLOAD)
+    assert passed is False
+    assert "FileNotFoundError" in detail
+
+
+@pytest.mark.skipif(not BWRAP_AVAILABLE, reason="bwrap not available")
+def test_verify_proposal_sandbox_blocks_network():
+    passed, detail = core.verify_proposal(NETWORK_CODE, BIRDNET_PAYLOAD)
+    assert passed is False
+    assert "OSError" in detail
+
+
+def test_verify_proposal_falls_back_to_plain_subprocess_without_bwrap(monkeypatch):
+    monkeypatch.setattr(core.shutil, "which", lambda name: None)
+    passed, detail = core.verify_proposal(GOOD_CODE, BIRDNET_PAYLOAD)
+    assert passed is True
+    assert "Turdus merula" in detail
+
+
+def test_sandbox_command_uses_bwrap_when_available(tmp_path):
+    if not shutil.which("bwrap"):
+        pytest.skip("bwrap not available")
+    cmd, env = core.sandbox_command(
+        Path("/tmp/verify.py"), Path("/tmp/code.py"), Path("/tmp/payload.json"), tmp_path
+    )
+    assert cmd[0].endswith("bwrap")
+    assert "--unshare-net" in cmd
+    assert "--clearenv" in cmd
+    assert env is None
