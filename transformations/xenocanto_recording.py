@@ -1,6 +1,6 @@
 """Xeno-canto recording → TargetRecord fields.
 
-Vendor docs snapshot: ``xenocanto_recording_doc.md``.
+Vendor docs snapshot: ``endpoint_docs/xenocanto_recording_doc.md``.
 """
 
 # Xeno-canto quality grade -> confidence fraction (0-1).

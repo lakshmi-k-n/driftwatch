@@ -1,6 +1,6 @@
 """iNaturalist observation → TargetRecord fields.
 
-Vendor docs snapshot: ``inaturalist_observation_doc.md``.
+Vendor docs snapshot: ``endpoint_docs/inaturalist_observation_doc.md``.
 """
 
 

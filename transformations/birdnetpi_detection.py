@@ -1,6 +1,6 @@
 """BirdNET-Pi detection → TargetRecord fields.
 
-Vendor docs snapshot: ``birdnetpi_detection_doc.md``.
+Vendor docs snapshot: ``endpoint_docs/birdnetpi_detection_doc.md``.
 """
 
 

@@ -1,6 +1,6 @@
 """GBIF occurrence → TargetRecord fields.
 
-Vendor docs snapshot: ``gbif_occurrence_doc.md``.
+Vendor docs snapshot: ``endpoint_docs/gbif_occurrence_doc.md``.
 """
 
 
