@@ -1,15 +1,17 @@
 """Unit tests for PR creation (item 7, github_pr.py)."""
+
 import subprocess
+from datetime import UTC
 
 import httpx
 import pytest
 
 import github_pr
 
-
 # --------------------------------------------------------------------------
 # Fakes / fixtures
 # --------------------------------------------------------------------------
+
 
 class FakeHTTPResponse:
     """Minimal stand-in for an httpx.Response."""
@@ -63,11 +65,15 @@ def make_fake_run_git(git_calls):
 # Pure helpers
 # --------------------------------------------------------------------------
 
+
 def test_build_branch_name_format():
-    from datetime import datetime, timezone
-    now = datetime(2026, 12, 27, 12, 0, 0, tzinfo=timezone.utc)
-    assert github_pr.build_branch_name("birdnetpi", "detection", now=now) == \
-        "fix-drift-birdnetpi-detection-20261227T120000Z"
+    from datetime import datetime
+
+    now = datetime(2026, 12, 27, 12, 0, 0, tzinfo=UTC)
+    assert (
+        github_pr.build_branch_name("birdnetpi", "detection", now=now)
+        == "fix-drift-birdnetpi-detection-20261227T120000Z"
+    )
 
 
 def test_git_push_url_contains_token_and_repo():
@@ -92,11 +98,17 @@ def test_build_pr_body_without_old_code():
 # create_fix_pr
 # --------------------------------------------------------------------------
 
-def test_create_fix_pr_skips_without_github_config(project_root, git_calls, monkeypatch):
+
+def test_create_fix_pr_skips_without_github_config(
+    project_root, git_calls, monkeypatch
+):
     monkeypatch.delenv("GITHUB_TOKEN")
     monkeypatch.setattr(github_pr, "run_git", make_fake_run_git(git_calls))
 
-    assert github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err") is None
+    assert (
+        github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err")
+        is None
+    )
     assert git_calls == []
 
 
@@ -108,14 +120,21 @@ def test_create_fix_pr_happy_path(project_root, git_calls, monkeypatch):
     def fake_post(url, **kwargs):
         http_calls.append((url, kwargs))
         if url.endswith("/pulls"):
-            return FakeHTTPResponse({"number": 7, "html_url": "https://github.com/owner/repo/pull/7"})
+            return FakeHTTPResponse(
+                {"number": 7, "html_url": "https://github.com/owner/repo/pull/7"}
+            )
         return FakeHTTPResponse([])
 
     monkeypatch.setattr(github_pr.httpx, "post", fake_post)
 
     result = github_pr.create_fix_pr(
-        "birdnetpi", "detection", "NEW CODE", {"a": 1}, "KeyError: 'Scientific_Name'",
-        refreshed_docs="FRESH DOCS", old_code="OLD CODE",
+        "birdnetpi",
+        "detection",
+        "NEW CODE",
+        {"a": 1},
+        "KeyError: 'Scientific_Name'",
+        refreshed_docs="FRESH DOCS",
+        old_code="OLD CODE",
     )
 
     assert result == "https://github.com/owner/repo/pull/7"
@@ -133,14 +152,23 @@ def test_create_fix_pr_happy_path(project_root, git_calls, monkeypatch):
             branch = args[2]
     assert branch and branch.startswith("fix-drift-birdnetpi-detection-")
     assert ("fetch", "origin") in git_calls
-    assert any("commit" in args and "fix(birdnetpi): repair drifted transformation" in args for args in git_calls)
-    assert any(args[0] == "push" and any("HEAD:refs/heads/" in a for a in args) for args in git_calls)
+    assert any(
+        "commit" in args and "fix(birdnetpi): repair drifted transformation" in args
+        for args in git_calls
+    )
+    assert any(
+        args[0] == "push" and any("HEAD:refs/heads/" in a for a in args)
+        for args in git_calls
+    )
     assert git_calls[-1][:2] == ("checkout", "main")
 
     # GitHub API calls: create PR + add label.
     pulls_call = http_calls[0]
     assert pulls_call[0].endswith("/repos/owner/repo/pulls")
-    assert pulls_call[1]["json"]["title"] == "fix(birdnetpi): repair drifted transformation"
+    assert (
+        pulls_call[1]["json"]["title"]
+        == "fix(birdnetpi): repair drifted transformation"
+    )
     assert pulls_call[1]["json"]["head"] == branch
     assert pulls_call[1]["json"]["base"] == "main"
     assert "OLD CODE" in pulls_call[1]["json"]["body"]
@@ -150,20 +178,29 @@ def test_create_fix_pr_happy_path(project_root, git_calls, monkeypatch):
     assert labels_call[1]["json"] == {"labels": ["drift"]}
 
 
-def test_create_fix_pr_returns_none_on_pr_api_error(project_root, git_calls, monkeypatch):
+def test_create_fix_pr_returns_none_on_pr_api_error(
+    project_root, git_calls, monkeypatch
+):
     monkeypatch.setattr(github_pr, "run_git", make_fake_run_git(git_calls))
 
     def fake_post(url, **kwargs):
-        return FakeHTTPResponse(error=httpx.HTTPStatusError("bad", request=None, response=None))
+        return FakeHTTPResponse(
+            error=httpx.HTTPStatusError("bad", request=None, response=None)
+        )
 
     monkeypatch.setattr(github_pr.httpx, "post", fake_post)
 
-    assert github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err") is None
+    assert (
+        github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err")
+        is None
+    )
     # Repo left clean: it still tried to return to the original branch.
     assert git_calls[-1][:2] == ("checkout", "main")
 
 
-def test_create_fix_pr_returns_none_on_git_failure(project_root, git_calls, monkeypatch):
+def test_create_fix_pr_returns_none_on_git_failure(
+    project_root, git_calls, monkeypatch
+):
     def failing_runner(*args):
         git_calls.append(args)
         if args[:2] == ("rev-parse", "--abbrev-ref"):
@@ -171,20 +208,32 @@ def test_create_fix_pr_returns_none_on_git_failure(project_root, git_calls, monk
         raise subprocess.CalledProcessError(1, ["git", *args])
 
     monkeypatch.setattr(github_pr, "run_git", failing_runner)
-    monkeypatch.setattr(github_pr.httpx, "post",
-                        lambda url, **kw: FakeHTTPResponse({"number": 1, "html_url": "u"}))
+    monkeypatch.setattr(
+        github_pr.httpx,
+        "post",
+        lambda url, **kw: FakeHTTPResponse({"number": 1, "html_url": "u"}),
+    )
 
-    assert github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err") is None
+    assert (
+        github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err")
+        is None
+    )
 
 
-def test_create_fix_pr_handles_missing_drift_label(project_root, git_calls, monkeypatch):
+def test_create_fix_pr_handles_missing_drift_label(
+    project_root, git_calls, monkeypatch
+):
     """Adding the drift label fails (label not created) but the PR is still fine."""
     monkeypatch.setattr(github_pr, "run_git", make_fake_run_git(git_calls))
 
     def fake_post(url, **kwargs):
         if url.endswith("/pulls"):
-            return FakeHTTPResponse({"number": 7, "html_url": "https://github.com/owner/repo/pull/7"})
-        return FakeHTTPResponse(error=httpx.HTTPStatusError("422", request=None, response=None))
+            return FakeHTTPResponse(
+                {"number": 7, "html_url": "https://github.com/owner/repo/pull/7"}
+            )
+        return FakeHTTPResponse(
+            error=httpx.HTTPStatusError("422", request=None, response=None)
+        )
 
     monkeypatch.setattr(github_pr.httpx, "post", fake_post)
 

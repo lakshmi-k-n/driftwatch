@@ -17,21 +17,6 @@ Answer with ONLY a JSON object:
 """
 
 
-def is_transform_fixable(payload: dict, error_log: str, current_code: str) -> tuple[bool, str]:
-    """Ask the LLM whether a transformation change can plausibly fix this failure."""
-    user = (
-        "PAYLOAD:\n" + json.dumps(payload, indent=2, default=str)
-        + "\n\nERROR LOG:\n" + error_log
-        + "\n\nCURRENT TRANSFORMATION:\n" + current_code
-    )
-    reply = call_llm([
-        {"role": "system", "content": CLASSIFY_SYSTEM_PROMPT},
-        {"role": "user", "content": user},
-    ])
-    data = parse_json_reply(reply)
-    return bool(data.get("transform_fixable")), str(data.get("reason", ""))
-
-
 PROPOSE_SYSTEM_PROMPT = """You fix a webhook transformation that broke because the
 provider's payload shape changed.
 

@@ -322,11 +322,11 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class TargetRecord(BaseModel):
-    species: str                                # scientific name, e.g. "Turdus merula"
+    species: str  # scientific name, e.g. "Turdus merula"
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    observed_at: datetime                       # normalized to UTC
-    source: str                                 # provider name
+    observed_at: datetime  # normalized to UTC
+    source: str  # provider name
 
     common_name: str | None = None
     confidence: float | None = Field(default=None, ge=0, le=1)
@@ -395,10 +395,10 @@ class IngestedEvent(Base):
     __tablename__ = "ingested_event"
 
     id = Column(Integer, primary_key=True)
-    provider = Column(String, nullable=False)                 # e.g. "birdnetpi"
-    endpoint_url = Column(String, nullable=False)             # e.g. "/webhook/birdnetpi/detection"
-    received_at = Column(UTCDateTime, default=utcnow)         # when the webhook arrived
-    fields = Column(JSON, nullable=False)                     # transformed business fields
+    provider = Column(String, nullable=False)  # e.g. "birdnetpi"
+    endpoint_url = Column(String, nullable=False)  # e.g. "/webhook/birdnetpi/detection"
+    received_at = Column(UTCDateTime, default=utcnow)  # when the webhook arrived
+    fields = Column(JSON, nullable=False)  # transformed business fields
     created_at = Column(UTCDateTime, default=utcnow, nullable=False)
     updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -413,19 +413,19 @@ class BirdData(Base):
 
     id = Column(Integer, primary_key=True)
     # FK to the parent event.
-    ingested_event_id = Column(
-        Integer, ForeignKey("ingested_event.id"), nullable=False
-    )
+    ingested_event_id = Column(Integer, ForeignKey("ingested_event.id"), nullable=False)
 
-    species = Column(String, nullable=False)             # scientific name, e.g. "Turdus merula"
-    latitude = Column(Float, nullable=False)             # WGS84 latitude, degrees
-    longitude = Column(Float, nullable=False)            # WGS84 longitude, degrees
-    observed_at = Column(UTCDateTime, nullable=False)    # when the bird was observed (UTC)
-    source = Column(String, nullable=False)              # provider name, e.g. "birdnetpi"
+    species = Column(String, nullable=False)  # scientific name, e.g. "Turdus merula"
+    latitude = Column(Float, nullable=False)  # WGS84 latitude, degrees
+    longitude = Column(Float, nullable=False)  # WGS84 longitude, degrees
+    observed_at = Column(
+        UTCDateTime, nullable=False
+    )  # when the bird was observed (UTC)
+    source = Column(String, nullable=False)  # provider name, e.g. "birdnetpi"
 
-    common_name = Column(String, nullable=True)          # e.g. "Common Blackbird"
-    confidence = Column(Float, nullable=True)            # detection confidence, 0–1
-    source_url = Column(String, nullable=True)           # link to the original record
+    common_name = Column(String, nullable=True)  # e.g. "Common Blackbird"
+    confidence = Column(Float, nullable=True)  # detection confidence, 0–1
+    source_url = Column(String, nullable=True)  # link to the original record
 
     created_at = Column(UTCDateTime, default=utcnow, nullable=False)
     updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)

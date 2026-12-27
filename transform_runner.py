@@ -4,6 +4,7 @@ Transformation modules are imported statically and mapped explicitly below.
 Modules are imported once at startup; by design, a merged fix takes effect
 only after the server is restarted.
 """
+
 from transformations import (
     birdnetpi_detection,
     gbif_occurrence,

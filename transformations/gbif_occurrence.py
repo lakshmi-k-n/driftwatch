@@ -11,12 +11,12 @@ def transform(payload: dict) -> dict:
     binomial = " ".join(payload["scientificName"].split()[:2])
 
     return {
-        "species": binomial,                                              # scientific name
-        "common_name": payload.get("vernacularName"),                    # optional
-        "latitude": payload["decimalLatitude"],                          # WGS84 decimal degrees
-        "longitude": payload["decimalLongitude"],                        # WGS84 decimal degrees
-        "observed_at": payload["eventDate"],                             # ISO date/datetime
+        "species": binomial,  # scientific name
+        "common_name": payload.get("vernacularName"),  # optional
+        "latitude": payload["decimalLatitude"],  # WGS84 decimal degrees
+        "longitude": payload["decimalLongitude"],  # WGS84 decimal degrees
+        "observed_at": payload["eventDate"],  # ISO date/datetime
         "source": "gbif",
-        "confidence": None,                                               # GBIF has no confidence score
+        "confidence": None,  # GBIF has no confidence score
         "source_url": f"https://www.gbif.org/occurrence/{payload['key']}",
     }

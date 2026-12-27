@@ -1,6 +1,7 @@
 """Unit tests for the webhook ingest endpoint (item 4, main.py)."""
+
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,10 +13,10 @@ import main
 import models
 from models import Base, BirdData, IngestedEvent
 
-
 # --------------------------------------------------------------------------
 # Payload helpers (one per provider, named after the provider payload)
 # --------------------------------------------------------------------------
+
 
 def make_inaturalist_observation_payload(**overrides) -> dict:
     data = {
@@ -24,8 +25,11 @@ def make_inaturalist_observation_payload(**overrides) -> dict:
         "observed_on": "2026-05-01",
         "latitude": 43.62,
         "longitude": 5.28,
-        "taxon": {"name": "Turdus merula", "rank": "species",
-                  "preferred_common_name": "Eurasian Blackbird"},
+        "taxon": {
+            "name": "Turdus merula",
+            "rank": "species",
+            "preferred_common_name": "Eurasian Blackbird",
+        },
         "uri": "https://www.inaturalist.org/observations/12345678",
     }
     data.update(overrides)
@@ -82,6 +86,7 @@ def make_birdnetpi_detection_payload(**overrides) -> dict:
 # Fixtures
 # --------------------------------------------------------------------------
 
+
 @pytest.fixture()
 def db_session_factory():
     """In-memory SQLite database with all tables created."""
@@ -95,6 +100,7 @@ def db_session_factory():
 @pytest.fixture()
 def client(db_session_factory, tmp_path, monkeypatch):
     """TestClient wired to the in-memory DB and a temp failed queue."""
+
     def override_get_session():
         session = db_session_factory()
         try:
@@ -114,10 +120,12 @@ def client(db_session_factory, tmp_path, monkeypatch):
 @pytest.fixture()
 def queue_lines():
     """Read the failed queue lines (helper to keep tests short)."""
+
     def read():
         if not main.FAILED_QUEUE_PATH.exists():
             return []
         return main.FAILED_QUEUE_PATH.read_text().splitlines()
+
     return read
 
 
@@ -125,12 +133,16 @@ def queue_lines():
 # Valid payloads -> 200 + stored rows
 # --------------------------------------------------------------------------
 
-@pytest.mark.parametrize("provider,endpoint,make_payload", [
-    ("inaturalist", "observation", make_inaturalist_observation_payload),
-    ("gbif", "occurrence", make_gbif_occurrence_payload),
-    ("xenocanto", "recording", make_xenocanto_recording_payload),
-    ("birdnetpi", "detection", make_birdnetpi_detection_payload),
-])
+
+@pytest.mark.parametrize(
+    "provider,endpoint,make_payload",
+    [
+        ("inaturalist", "observation", make_inaturalist_observation_payload),
+        ("gbif", "occurrence", make_gbif_occurrence_payload),
+        ("xenocanto", "recording", make_xenocanto_recording_payload),
+        ("birdnetpi", "detection", make_birdnetpi_detection_payload),
+    ],
+)
 def test_ingest_valid_payload_stores_event_and_bird_data(
     client, db_session_factory, provider, endpoint, make_payload
 ):
@@ -149,11 +161,13 @@ def test_ingest_valid_payload_stores_event_and_bird_data(
         assert bird.ingested_event_id == event.id
         assert bird.species == "Turdus merula"
         assert bird.source == provider
-        assert bird.observed_at.tzinfo == timezone.utc
+        assert bird.observed_at.tzinfo == UTC
 
 
 def test_ingest_valid_payload_stores_all_target_fields(client, db_session_factory):
-    resp = client.post("/webhook/birdnetpi/detection", json=make_birdnetpi_detection_payload())
+    resp = client.post(
+        "/webhook/birdnetpi/detection", json=make_birdnetpi_detection_payload()
+    )
     assert resp.status_code == 200
 
     with db_session_factory() as session:
@@ -169,13 +183,21 @@ def test_ingest_valid_payload_stores_all_target_fields(client, db_session_factor
 # Unknown endpoint -> 404
 # --------------------------------------------------------------------------
 
-@pytest.mark.parametrize("provider,endpoint", [
-    ("unknown", "endpoint"),
-    ("birdnetpi", "nope"),
-    ("inaturalist", "detection"),
-])
-def test_ingest_unknown_endpoint_returns_404(client, db_session_factory, queue_lines, provider, endpoint):
-    resp = client.post(f"/webhook/{provider}/{endpoint}", json=make_birdnetpi_detection_payload())
+
+@pytest.mark.parametrize(
+    "provider,endpoint",
+    [
+        ("unknown", "endpoint"),
+        ("birdnetpi", "nope"),
+        ("inaturalist", "detection"),
+    ],
+)
+def test_ingest_unknown_endpoint_returns_404(
+    client, db_session_factory, queue_lines, provider, endpoint
+):
+    resp = client.post(
+        f"/webhook/{provider}/{endpoint}", json=make_birdnetpi_detection_payload()
+    )
 
     assert resp.status_code == 404
     assert queue_lines() == []
@@ -187,12 +209,17 @@ def test_ingest_unknown_endpoint_returns_404(client, db_session_factory, queue_l
 # Drift -> 202 + queued payload
 # --------------------------------------------------------------------------
 
+
 def make_inaturalist_observation_drift_payload() -> dict:
-    return make_inaturalist_observation_payload(taxon={"scientific_name": "Turdus merula"})
+    return make_inaturalist_observation_payload(
+        taxon={"scientific_name": "Turdus merula"}
+    )
 
 
 def make_gbif_occurrence_drift_payload() -> dict:
-    return make_gbif_occurrence_payload(eventDate={"gte": "2026-04-01", "lte": "2026-04-30"})
+    return make_gbif_occurrence_payload(
+        eventDate={"gte": "2026-04-01", "lte": "2026-04-30"}
+    )
 
 
 def make_xenocanto_recording_drift_payload() -> dict:
@@ -200,15 +227,22 @@ def make_xenocanto_recording_drift_payload() -> dict:
 
 
 def make_birdnetpi_detection_drift_payload() -> dict:
-    return {k: v for k, v in make_birdnetpi_detection_payload().items() if k != "Scientific_Name"}
+    return {
+        k: v
+        for k, v in make_birdnetpi_detection_payload().items()
+        if k != "Scientific_Name"
+    }
 
 
-@pytest.mark.parametrize("provider,endpoint,make_drift_payload", [
-    ("inaturalist", "observation", make_inaturalist_observation_drift_payload),
-    ("gbif", "occurrence", make_gbif_occurrence_drift_payload),
-    ("xenocanto", "recording", make_xenocanto_recording_drift_payload),
-    ("birdnetpi", "detection", make_birdnetpi_detection_drift_payload),
-])
+@pytest.mark.parametrize(
+    "provider,endpoint,make_drift_payload",
+    [
+        ("inaturalist", "observation", make_inaturalist_observation_drift_payload),
+        ("gbif", "occurrence", make_gbif_occurrence_drift_payload),
+        ("xenocanto", "recording", make_xenocanto_recording_drift_payload),
+        ("birdnetpi", "detection", make_birdnetpi_detection_drift_payload),
+    ],
+)
 def test_ingest_drift_returns_202_and_queues_payload(
     client, db_session_factory, queue_lines, provider, endpoint, make_drift_payload
 ):
@@ -224,8 +258,8 @@ def test_ingest_drift_returns_202_and_queues_payload(
     assert entry["provider"] == provider
     assert entry["endpoint"] == endpoint
     assert entry["payload"] == payload
-    assert entry["error"]                      # the error/traceback that caused the drift
-    assert datetime.fromisoformat(entry["queued_at"]).tzinfo == timezone.utc
+    assert entry["error"]  # the error/traceback that caused the drift
+    assert datetime.fromisoformat(entry["queued_at"]).tzinfo == UTC
 
     with db_session_factory() as session:
         assert session.query(IngestedEvent).count() == 0
@@ -256,6 +290,7 @@ def test_ingest_multiple_drift_payloads_append_in_order(client, queue_lines):
 # --------------------------------------------------------------------------
 # Malformed body -> 400
 # --------------------------------------------------------------------------
+
 
 def test_ingest_malformed_json_returns_400(client, queue_lines):
     resp = client.post(
@@ -297,6 +332,7 @@ def test_ingest_case_sensitive_provider_and_endpoint_return_404(client):
 # Extra edge cases
 # --------------------------------------------------------------------------
 
+
 def test_ingest_valid_payload_does_not_create_queue_file(client):
     resp = client.post("/webhook/gbif/occurrence", json=make_gbif_occurrence_payload())
     assert resp.status_code == 200
@@ -325,10 +361,17 @@ def test_ingest_identical_drift_payloads_are_queued_twice(client, queue_lines):
     assert len(queue_lines()) == 2
 
 
-def test_ingest_drift_then_valid_keeps_queue_and_stores_event(client, db_session_factory, queue_lines):
+def test_ingest_drift_then_valid_keeps_queue_and_stores_event(
+    client, db_session_factory, queue_lines
+):
     drift = make_birdnetpi_detection_drift_payload()
     assert client.post("/webhook/birdnetpi/detection", json=drift).status_code == 202
-    assert client.post("/webhook/birdnetpi/detection", json=make_birdnetpi_detection_payload()).status_code == 200
+    assert (
+        client.post(
+            "/webhook/birdnetpi/detection", json=make_birdnetpi_detection_payload()
+        ).status_code
+        == 200
+    )
 
     assert len(queue_lines()) == 1
     with db_session_factory() as session:
@@ -366,13 +409,19 @@ def test_ingest_observed_at_offset_is_normalized_to_utc(client, db_session_facto
 
 def test_ingest_optional_fields_stored_as_none(client, db_session_factory):
     # iNaturalist has no confidence; BirdNET-Pi without link has no source_url.
-    client.post("/webhook/inaturalist/observation", json=make_inaturalist_observation_payload())
-    client.post("/webhook/birdnetpi/detection", json=make_birdnetpi_detection_payload(link=None))
+    client.post(
+        "/webhook/inaturalist/observation", json=make_inaturalist_observation_payload()
+    )
+    client.post(
+        "/webhook/birdnetpi/detection", json=make_birdnetpi_detection_payload(link=None)
+    )
 
     with db_session_factory() as session:
         birds = session.query(BirdData).order_by(BirdData.id).all()
         assert birds[0].confidence is None
-        assert birds[0].source_url == "https://www.inaturalist.org/observations/12345678"
+        assert (
+            birds[0].source_url == "https://www.inaturalist.org/observations/12345678"
+        )
         assert birds[1].source_url is None
 
 

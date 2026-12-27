@@ -1,4 +1,5 @@
 """Helpers for drift analysis: paths, LLM client, JSON/HTML helpers, DB lookup."""
+
 import json
 import logging
 import os
@@ -47,7 +48,9 @@ def llm_configured() -> bool:
 def call_llm(messages: list[dict]) -> str:
     """Send chat messages to the OpenAI-compatible LLM and return the text reply."""
     if not llm_configured():
-        raise RuntimeError("LLM is not configured (LLM_API_KEY / LLM_BASE_URL / LLM_MODEL)")
+        raise RuntimeError(
+            "LLM is not configured (LLM_API_KEY / LLM_BASE_URL / LLM_MODEL)"
+        )
 
     response = httpx.post(
         f"{os.environ['LLM_BASE_URL'].rstrip('/')}/chat/completions",
@@ -137,17 +140,16 @@ def recent_accepted_records(limit: int = 3) -> list[dict]:
 
         with SessionLocal() as session:
             rows = (
-                session.query(BirdData)
-                .order_by(BirdData.id.desc())
-                .limit(limit)
-                .all()
+                session.query(BirdData).order_by(BirdData.id.desc()).limit(limit).all()
             )
             return [
                 {
                     "species": row.species,
                     "latitude": row.latitude,
                     "longitude": row.longitude,
-                    "observed_at": row.observed_at.isoformat() if row.observed_at else None,
+                    "observed_at": row.observed_at.isoformat()
+                    if row.observed_at
+                    else None,
                     "source": row.source,
                     "common_name": row.common_name,
                     "confidence": row.confidence,

@@ -5,8 +5,9 @@ Revises:
 Create Date: 2026-12-27
 
 """
-from alembic import op
+
 import sqlalchemy as sa
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "0001_initial"
@@ -30,7 +31,12 @@ def upgrade() -> None:
     op.create_table(
         "bird_data",
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("ingested_event_id", sa.Integer(), sa.ForeignKey("ingested_event.id"), nullable=False),
+        sa.Column(
+            "ingested_event_id",
+            sa.Integer(),
+            sa.ForeignKey("ingested_event.id"),
+            nullable=False,
+        ),
         sa.Column("species", sa.String(), nullable=False),
         sa.Column("latitude", sa.Float(), nullable=False),
         sa.Column("longitude", sa.Float(), nullable=False),

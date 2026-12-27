@@ -7,6 +7,7 @@
   run the lock/PR guard, return 202
 - success -> insert IngestedEvent + BirdData row, return 200
 """
+
 import json
 import logging
 import traceback
@@ -36,7 +37,9 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     return Response(status_code=400)
 
 
-def append_failed_payload(provider: str, endpoint: str, payload: dict, error_log: str) -> None:
+def append_failed_payload(
+    provider: str, endpoint: str, payload: dict, error_log: str
+) -> None:
     """Append one failed payload entry as a single JSON line to failed_queue.jsonl.
 
     Entry shape:
@@ -62,7 +65,7 @@ def ingest_webhook(
     provider: str,
     endpoint: str,
     payload: dict,
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session),  # noqa: B008 — FastAPI idiom
 ):
     """Receive a provider webhook: transform it, or queue it as drift."""
     # 1) Resolve the endpoint first — unknown pairs 404 before any DB access.
@@ -77,7 +80,7 @@ def ingest_webhook(
     try:
         fields = module.transform(payload)
         record = TargetRecord.model_validate(fields)
-    except Exception:
+    except Exception:  # noqa: BLE001 — any transform failure is drift by design
         error_log = traceback.format_exc()
         logger.error("Drift for %s:\n%s", endpoint_url, error_log)
         append_failed_payload(provider, endpoint, payload, error_log)

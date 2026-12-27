@@ -3,9 +3,19 @@
 Every webhook that transforms successfully becomes one ``IngestedEvent`` row,
 plus one ``BirdData`` row holding the structured target-model fields.
 """
-from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Column, DateTime, Float, ForeignKey, Integer, String, create_engine
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    create_engine,
+)
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
@@ -34,7 +44,7 @@ def get_session():
 
 def utcnow() -> datetime:
     """Current time as a timezone-aware UTC datetime."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class UTCDateTime(TypeDecorator):
@@ -58,7 +68,7 @@ class UTCDateTime(TypeDecorator):
     that never touch the database.
     """
 
-    impl = DateTime(timezone=True)   # underlying column type
+    impl = DateTime(timezone=True)  # underlying column type
     # Tells SQLAlchemy it is safe to cache the compiled SQL for statements that
     # use this column type (the compiled INSERT/UPDATE SQL template is reused
     # instead of being rebuilt on every run). Safe here because the bind/result
@@ -70,13 +80,13 @@ class UTCDateTime(TypeDecorator):
         if value is None:
             return None
         if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)   # naive -> assume UTC
-        return value.astimezone(timezone.utc)
+            value = value.replace(tzinfo=UTC)  # naive -> assume UTC
+        return value.astimezone(UTC)
 
     def process_result_value(self, value, dialect):
         """Re-attach UTC to datetimes read back from SQLite."""
         if value is not None and value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
+            return value.replace(tzinfo=UTC)
         return value
 
 
@@ -89,13 +99,15 @@ class IngestedEvent(Base):
 
     __tablename__ = "ingested_event"
 
-    id = Column(Integer, primary_key=True)                 # auto-increment row id
-    provider = Column(String, nullable=False)              # e.g. "birdnetpi"
-    endpoint_url = Column(String, nullable=False)          # e.g. "/webhook/birdnetpi/detection"
-    received_at = Column(UTCDateTime, default=utcnow)      # when the webhook arrived
-    fields = Column(JSON, nullable=False)                  # transformed business fields (TargetRecord)
-    created_at = Column(UTCDateTime, default=utcnow, nullable=False)                    # row inserted
-    updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)   # row last changed
+    id = Column(Integer, primary_key=True)  # auto-increment row id
+    provider = Column(String, nullable=False)  # e.g. "birdnetpi"
+    endpoint_url = Column(String, nullable=False)  # e.g. "/webhook/birdnetpi/detection"
+    received_at = Column(UTCDateTime, default=utcnow)  # when the webhook arrived
+    fields = Column(JSON, nullable=False)  # transformed business fields (TargetRecord)
+    created_at = Column(UTCDateTime, default=utcnow, nullable=False)  # row inserted
+    updated_at = Column(
+        UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )  # row last changed
 
     # The BirdData rows attached to this event.
     bird_data = relationship("BirdData", back_populates="event")
@@ -111,27 +123,29 @@ class BirdData(Base):
 
     __tablename__ = "bird_data"
 
-    id = Column(Integer, primary_key=True)                                   # auto-increment row id
+    id = Column(Integer, primary_key=True)  # auto-increment row id
     # Foreign key to the event this bird data belongs to.
-    ingested_event_id = Column(
-        Integer, ForeignKey("ingested_event.id"), nullable=False
-    )
+    ingested_event_id = Column(Integer, ForeignKey("ingested_event.id"), nullable=False)
 
     # --- required target-model fields ---
-    species = Column(String, nullable=False)             # scientific name, e.g. "Turdus merula"
-    latitude = Column(Float, nullable=False)             # WGS84 latitude, degrees
-    longitude = Column(Float, nullable=False)            # WGS84 longitude, degrees
-    observed_at = Column(UTCDateTime, nullable=False)    # when the bird was observed (UTC)
-    source = Column(String, nullable=False)              # provider name, e.g. "birdnetpi"
+    species = Column(String, nullable=False)  # scientific name, e.g. "Turdus merula"
+    latitude = Column(Float, nullable=False)  # WGS84 latitude, degrees
+    longitude = Column(Float, nullable=False)  # WGS84 longitude, degrees
+    observed_at = Column(
+        UTCDateTime, nullable=False
+    )  # when the bird was observed (UTC)
+    source = Column(String, nullable=False)  # provider name, e.g. "birdnetpi"
 
     # --- optional target-model fields ---
-    common_name = Column(String, nullable=True)          # e.g. "Common Blackbird"
-    confidence = Column(Float, nullable=True)            # detection confidence, 0–1
-    source_url = Column(String, nullable=True)           # link to the original record
+    common_name = Column(String, nullable=True)  # e.g. "Common Blackbird"
+    confidence = Column(Float, nullable=True)  # detection confidence, 0–1
+    source_url = Column(String, nullable=True)  # link to the original record
 
     # --- audit timestamps (UTC) ---
-    created_at = Column(UTCDateTime, default=utcnow, nullable=False)                    # row inserted
-    updated_at = Column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)   # row last changed
+    created_at = Column(UTCDateTime, default=utcnow, nullable=False)  # row inserted
+    updated_at = Column(
+        UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )  # row last changed
 
     # Back-reference to the parent event.
     event = relationship("IngestedEvent", back_populates="bird_data")

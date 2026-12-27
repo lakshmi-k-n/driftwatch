@@ -6,11 +6,12 @@ from origin/main, write the new transformation (and refreshed docs if any),
 commit as a bot, push with the token, open the PR via the GitHub API and add
 the ``drift`` label. The app never writes to the default branch.
 """
+
 import json
 import logging
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -31,7 +32,7 @@ API_URL = "https://api.github.com"
 
 def build_branch_name(provider: str, endpoint: str, now: datetime | None = None) -> str:
     """Branch name for a fix: ``fix-drift-<provider>-<endpoint>-<timestamp>``."""
-    timestamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
+    timestamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
     return f"{BRANCH_PREFIX}-{provider}-{endpoint}-{timestamp}"
 
 
@@ -46,7 +47,9 @@ def run_git(*args: str) -> str:
     return proc.stdout.strip()
 
 
-def open_fix_pull_request(repo: str, token: str, title: str, head: str, body: str) -> dict:
+def open_fix_pull_request(
+    repo: str, token: str, title: str, head: str, body: str
+) -> dict:
     """Create the PR via the GitHub API; returns the PR JSON."""
     response = httpx.post(
         f"{API_URL}/repos/{repo}/pulls",
@@ -75,7 +78,9 @@ def add_drift_label(repo: str, token: str, pr_number: int) -> None:
         )
         response.raise_for_status()
     except httpx.HTTPError as exc:
-        logger.warning("Could not add '%s' label to PR %s: %s", PR_LABEL, pr_number, exc)
+        logger.warning(
+            "Could not add '%s' label to PR %s: %s", PR_LABEL, pr_number, exc
+        )
 
 
 def build_pr_body(payload: dict, error_log: str, old_code: str | None) -> str:
@@ -115,7 +120,9 @@ def create_fix_pr(
     token = os.getenv("GITHUB_TOKEN")
     repo = os.getenv("GITHUB_REPO")
     if not token or not repo:
-        logger.warning("GitHub not configured (GITHUB_TOKEN / GITHUB_REPO) — skipping PR")
+        logger.warning(
+            "GitHub not configured (GITHUB_TOKEN / GITHUB_REPO) — skipping PR"
+        )
         return None
 
     branch = build_branch_name(provider, endpoint)
@@ -138,9 +145,13 @@ def create_fix_pr(
         if refreshed_docs is not None:
             run_git("add", docs_file.relative_to(PROJECT_ROOT).as_posix())
         run_git(
-            "-c", "user.name=github-actions[bot]",
-            "-c", "user.email=github-actions[bot]@users.noreply.github.com",
-            "commit", "-m", f"fix({provider}): repair drifted transformation",
+            "-c",
+            "user.name=github-actions[bot]",
+            "-c",
+            "user.email=github-actions[bot]@users.noreply.github.com",
+            "commit",
+            "-m",
+            f"fix({provider}): repair drifted transformation",
         )
         run_git("push", git_push_url(repo, token), f"HEAD:refs/heads/{branch}")
 

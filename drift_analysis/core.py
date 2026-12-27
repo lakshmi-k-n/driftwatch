@@ -2,6 +2,7 @@
 
 Called by the lock/PR guard with a failed payload and its error log.
 """
+
 import json
 import logging
 import os
@@ -33,17 +34,25 @@ logger = logging.getLogger("drift_agent")
 # Step 1: classification
 # --------------------------------------------------------------------------
 
-def is_transform_fixable(payload: dict, error_log: str, current_code: str) -> tuple[bool, str]:
+
+def is_transform_fixable(
+    payload: dict, error_log: str, current_code: str
+) -> tuple[bool, str]:
     """Ask the LLM whether a transformation change can plausibly fix this failure."""
     user = (
-        "PAYLOAD:\n" + json.dumps(payload, indent=2, default=str)
-        + "\n\nERROR LOG:\n" + error_log
-        + "\n\nCURRENT TRANSFORMATION:\n" + current_code
+        "PAYLOAD:\n"
+        + json.dumps(payload, indent=2, default=str)
+        + "\n\nERROR LOG:\n"
+        + error_log
+        + "\n\nCURRENT TRANSFORMATION:\n"
+        + current_code
     )
-    reply = call_llm([
-        {"role": "system", "content": CLASSIFY_SYSTEM_PROMPT},
-        {"role": "user", "content": user},
-    ])
+    reply = call_llm(
+        [
+            {"role": "system", "content": CLASSIFY_SYSTEM_PROMPT},
+            {"role": "user", "content": user},
+        ]
+    )
     data = parse_json_reply(reply)
     return bool(data.get("transform_fixable")), str(data.get("reason", ""))
 
@@ -51,6 +60,7 @@ def is_transform_fixable(payload: dict, error_log: str, current_code: str) -> tu
 # --------------------------------------------------------------------------
 # Step 2: proposal
 # --------------------------------------------------------------------------
+
 
 def propose_transformation(
     payload: dict,
@@ -68,16 +78,20 @@ def propose_transformation(
     ]
     recent = recent_accepted_records()
     if recent:
-        parts.append("RECENTLY ACCEPTED RECORDS:\n" + json.dumps(recent, indent=2, default=str))
+        parts.append(
+            "RECENTLY ACCEPTED RECORDS:\n" + json.dumps(recent, indent=2, default=str)
+        )
     if prior_failures:
         parts.append(
             "PREVIOUS ATTEMPTS FAILED WITH:\n" + "\n---\n".join(prior_failures)
         )
     parts.append("Return the full new transformation file.")
-    reply = call_llm([
-        {"role": "system", "content": PROPOSE_SYSTEM_PROMPT},
-        {"role": "user", "content": "\n\n".join(parts)},
-    ])
+    reply = call_llm(
+        [
+            {"role": "system", "content": PROPOSE_SYSTEM_PROMPT},
+            {"role": "user", "content": "\n\n".join(parts)},
+        ]
+    )
     return extract_python_code(reply)
 
 
@@ -108,7 +122,9 @@ print(record.model_dump_json())
 """
 
 
-def sandbox_command(verifier: Path, code_file: Path, payload_file: Path, tmp_path: Path) -> tuple[list[str], dict | None]:
+def sandbox_command(
+    verifier: Path, code_file: Path, payload_file: Path, tmp_path: Path
+) -> tuple[list[str], dict | None]:
     """Build the (command, env) that runs the verifier.
 
     Uses bubblewrap when available: the process then has no network, no host
@@ -117,39 +133,67 @@ def sandbox_command(verifier: Path, code_file: Path, payload_file: Path, tmp_pat
     """
     bwrap = shutil.which("bwrap")
     try:
-        python_inside = f"/app/{Path(sys.executable).relative_to(PROJECT_ROOT).as_posix()}"
+        python_inside = (
+            f"/app/{Path(sys.executable).relative_to(PROJECT_ROOT).as_posix()}"
+        )
     except ValueError:
         python_inside = None
 
     if bwrap and python_inside:
         cmd = [
             bwrap,
-            "--ro-bind", "/usr", "/usr",
-            "--ro-bind", "/lib", "/lib",
-            "--ro-bind", "/lib64", "/lib64",
-            "--ro-bind", "/bin", "/bin",
-            "--ro-bind", "/sbin", "/sbin",
-            "--dev", "/dev",
-            "--proc", "/proc",
-            "--tmpfs", "/tmp",
+            "--ro-bind",
+            "/usr",
+            "/usr",
+            "--ro-bind",
+            "/lib",
+            "/lib",
+            "--ro-bind",
+            "/lib64",
+            "/lib64",
+            "--ro-bind",
+            "/bin",
+            "/bin",
+            "--ro-bind",
+            "/sbin",
+            "/sbin",
+            "--dev",
+            "/dev",
+            "--proc",
+            "/proc",
+            "--tmpfs",
+            "/tmp",
             "--unshare-net",
             "--unshare-pid",
             "--die-with-parent",
             "--clearenv",
-            "--setenv", "PATH", os.environ.get("PATH", "/usr/bin:/bin"),
-            "--setenv", "PYTHONPATH", "/app",
-            "--ro-bind", str(PROJECT_ROOT), "/app",
-            "--bind", str(tmp_path), "/work",
-            "--chdir", "/work",
+            "--setenv",
+            "PATH",
+            os.environ.get("PATH", "/usr/bin:/bin"),
+            "--setenv",
+            "PYTHONPATH",
+            "/app",
+            "--ro-bind",
+            str(PROJECT_ROOT),
+            "/app",
+            "--bind",
+            str(tmp_path),
+            "/work",
+            "--chdir",
+            "/work",
             python_inside,
-            "/work/verify.py", "/work/proposed_transform.py", "/work/payload.json",
+            "/work/verify.py",
+            "/work/proposed_transform.py",
+            "/work/payload.json",
         ]
         return cmd, None
 
     if not bwrap:
         logger.warning("bwrap not available — verification runs in a plain subprocess")
     else:
-        logger.warning("Python interpreter outside the project — plain subprocess verification")
+        logger.warning(
+            "Python interpreter outside the project — plain subprocess verification"
+        )
     env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(PROJECT_ROOT)}
     return ([sys.executable, str(verifier), str(code_file), str(payload_file)], env)
 
@@ -176,6 +220,7 @@ def verify_proposal(code: str, payload: dict) -> tuple[bool, str]:
                 cmd,
                 capture_output=True,
                 text=True,
+                check=False,          # we inspect returncode ourselves
                 timeout=VERIFY_TIMEOUT_SECONDS,
                 cwd=tmp_path,
                 env=env,
@@ -192,17 +237,24 @@ def verify_proposal(code: str, payload: dict) -> tuple[bool, str]:
 # Main loop
 # --------------------------------------------------------------------------
 
-def run_drift_agent(provider: str, endpoint: str, payload: dict, error_log: str) -> str | None:
+
+def run_drift_agent(
+    provider: str, endpoint: str, payload: dict, error_log: str
+) -> str | None:
     """Analyse a drift and try to produce a verified fix PR.
 
     Returns the PR URL if one was opened, else None.
     """
     if not llm_configured():
-        logger.warning("LLM not configured — skipping drift agent for %s/%s", provider, endpoint)
+        logger.warning(
+            "LLM not configured — skipping drift agent for %s/%s", provider, endpoint
+        )
         return None
 
     try:
-        current_code = transformation_path(provider, endpoint).read_text(encoding="utf-8")
+        current_code = transformation_path(provider, endpoint).read_text(
+            encoding="utf-8"
+        )
     except OSError:
         logger.warning("No transformation file for %s/%s", provider, endpoint)
         return None
@@ -220,7 +272,9 @@ def run_drift_agent(provider: str, endpoint: str, payload: dict, error_log: str)
     if not fixable:
         logger.warning(
             "Not transform-fixable (suspicious/vendor-side) for %s/%s: %s",
-            provider, endpoint, reason,
+            provider,
+            endpoint,
+            reason,
         )
         return None
 
@@ -236,16 +290,26 @@ def run_drift_agent(provider: str, endpoint: str, payload: dict, error_log: str)
                 payload, error_log, current_code, docs_text, prior_failures
             )
         except Exception:
-            logger.exception("LLM proposal failed for %s/%s (attempt %d)",
-                             provider, endpoint, attempt)
+            logger.exception(
+                "LLM proposal failed for %s/%s (attempt %d)",
+                provider,
+                endpoint,
+                attempt,
+            )
             return None
 
         passed, detail = verify_proposal(proposed_code, payload)
         if passed:
-            logger.info("Proposal for %s/%s verified (attempt %d)", provider, endpoint, attempt)
+            logger.info(
+                "Proposal for %s/%s verified (attempt %d)", provider, endpoint, attempt
+            )
             refreshed_docs = docs_text if live_docs_fetched else None
             return create_fix_pr(
-                provider, endpoint, proposed_code, payload, error_log,
+                provider,
+                endpoint,
+                proposed_code,
+                payload,
+                error_log,
                 refreshed_docs=refreshed_docs,
                 old_code=current_code,
             )
@@ -260,9 +324,16 @@ def run_drift_agent(provider: str, endpoint: str, payload: dict, error_log: str)
                 docs_text = live_docs
                 logger.info("Fetched live docs for %s/%s", provider, endpoint)
             else:
-                logger.warning("Live docs fetch failed for %s/%s — using cached docs",
-                               provider, endpoint)
+                logger.warning(
+                    "Live docs fetch failed for %s/%s — using cached docs",
+                    provider,
+                    endpoint,
+                )
 
-    logger.warning("Drift agent gave up for %s/%s after %d attempts",
-                   provider, endpoint, MAX_ATTEMPTS)
+    logger.warning(
+        "Drift agent gave up for %s/%s after %d attempts",
+        provider,
+        endpoint,
+        MAX_ATTEMPTS,
+    )
     return None

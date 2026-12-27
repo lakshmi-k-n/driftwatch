@@ -9,10 +9,10 @@ def transform(payload: dict) -> dict:
     return {
         "species": payload["Scientific_Name"],
         "common_name": payload.get("Common_Name"),
-        "latitude": float(payload["Latitude"]),                          # arrives as a string
-        "longitude": float(payload["Longitude"]),                        # arrives as a string
-        "observed_at": f"{payload['Date']}T{payload['Time']}Z",          # date + time, UTC
+        "latitude": float(payload["Latitude"]),  # arrives as a string
+        "longitude": float(payload["Longitude"]),  # arrives as a string
+        "observed_at": f"{payload['Date']}T{payload['Time']}Z",  # date + time, UTC
         "source": "birdnetpi",
-        "confidence": float(payload["Confidence_Score"]),                # arrives as a string (0-1)
+        "confidence": float(payload["Confidence_Score"]),  # arrives as a string (0-1)
         "source_url": payload.get("link"),
     }

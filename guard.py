@@ -7,6 +7,7 @@ Called from the webhook's drift path before starting a drift loop:
    - stale lock (> 10 min) -> a crashed loop left it behind -> clear and re-acquire
 3. Run the drift agent (item 6), then release the lock on finish.
 """
+
 import logging
 import os
 import time
@@ -60,7 +61,7 @@ def acquire_lock(provider: str, endpoint: str) -> bool:
             pass
         return True
     except FileExistsError:
-        return False   # someone else won the race
+        return False  # someone else won the race
 
 
 def release_lock(provider: str, endpoint: str) -> None:
@@ -85,8 +86,10 @@ def has_open_fix_pr(provider: str, endpoint: str) -> bool:
         resp = httpx.get(
             f"{api}/repos/{repo}/pulls",
             params={"state": "open", "per_page": 100},
-            headers={"Authorization": f"Bearer {token}",
-                     "Accept": "application/vnd.github+json"},
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+            },
             timeout=10,
         )
         resp.raise_for_status()
@@ -102,7 +105,9 @@ def has_open_fix_pr(provider: str, endpoint: str) -> bool:
     return False
 
 
-def run_guard(provider: str, endpoint: str, payload: dict, error_log: str) -> str | None:
+def run_guard(
+    provider: str, endpoint: str, payload: dict, error_log: str
+) -> str | None:
     """Guard a drift event: skip if a fix is pending/running, else run the agent.
 
     Returns the PR URL if the drift agent opened one, else None.

@@ -3,6 +3,7 @@
 Reads the database URL from alembic.ini; ``DATABASE_URL`` in the environment
 overrides it (useful for tests pointing at a temporary database).
 """
+
 import os
 from logging.config import fileConfig
 

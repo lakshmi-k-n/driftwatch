@@ -1,4 +1,5 @@
 """Unit tests for the lock / PR guard (item 5, guard.py)."""
+
 import os
 import time
 
@@ -7,10 +8,10 @@ import pytest
 
 import guard
 
-
 # --------------------------------------------------------------------------
 # Fixtures
 # --------------------------------------------------------------------------
+
 
 @pytest.fixture(autouse=True)
 def tmp_project_root(tmp_path, monkeypatch):
@@ -53,6 +54,7 @@ def set_github_env(monkeypatch):
 # acquire_lock / release_lock
 # --------------------------------------------------------------------------
 
+
 def test_acquire_lock_creates_named_lock_file(tmp_project_root):
     assert guard.acquire_lock("birdnetpi", "detection") is True
     lock = tmp_project_root / "birdnetpi_detection.lock"
@@ -89,12 +91,13 @@ def test_release_lock_removes_file_and_is_idempotent(tmp_project_root):
     guard.release_lock("birdnetpi", "detection")
     assert not (tmp_project_root / "birdnetpi_detection.lock").exists()
 
-    guard.release_lock("birdnetpi", "detection")   # already gone -> no error
+    guard.release_lock("birdnetpi", "detection")  # already gone -> no error
 
 
 # --------------------------------------------------------------------------
 # has_open_fix_pr
 # --------------------------------------------------------------------------
+
 
 def test_has_open_fix_pr_false_without_github_config(monkeypatch):
     def fail_if_called(*args, **kwargs):
@@ -110,9 +113,9 @@ def test_has_open_fix_pr_true_for_matching_pr(monkeypatch):
 
     def fake_get(url, params=None, headers=None, timeout=None):
         captured.update(url=url, params=params, headers=headers)
-        return FakeResponse([
-            make_open_pr("fix-drift-birdnetpi-detection-20261227T120000Z")
-        ])
+        return FakeResponse(
+            [make_open_pr("fix-drift-birdnetpi-detection-20261227T120000Z")]
+        )
 
     monkeypatch.setattr(guard.httpx, "get", fake_get)
     assert guard.has_open_fix_pr("birdnetpi", "detection") is True
@@ -124,10 +127,11 @@ def test_has_open_fix_pr_true_for_matching_pr(monkeypatch):
 def test_has_open_fix_pr_false_for_other_endpoint(monkeypatch):
     set_github_env(monkeypatch)
     monkeypatch.setattr(
-        guard.httpx, "get",
-        lambda *a, **k: FakeResponse([
-            make_open_pr("fix-drift-birdnetpi-observation-20261227T120000Z")
-        ]),
+        guard.httpx,
+        "get",
+        lambda *a, **k: FakeResponse(
+            [make_open_pr("fix-drift-birdnetpi-observation-20261227T120000Z")]
+        ),
     )
     assert guard.has_open_fix_pr("birdnetpi", "detection") is False
 
@@ -135,10 +139,15 @@ def test_has_open_fix_pr_false_for_other_endpoint(monkeypatch):
 def test_has_open_fix_pr_false_without_drift_label(monkeypatch):
     set_github_env(monkeypatch)
     monkeypatch.setattr(
-        guard.httpx, "get",
-        lambda *a, **k: FakeResponse([
-            make_open_pr("fix-drift-birdnetpi-detection-20261227T120000Z", labels=("other",))
-        ]),
+        guard.httpx,
+        "get",
+        lambda *a, **k: FakeResponse(
+            [
+                make_open_pr(
+                    "fix-drift-birdnetpi-detection-20261227T120000Z", labels=("other",)
+                )
+            ]
+        ),
     )
     assert guard.has_open_fix_pr("birdnetpi", "detection") is False
 
@@ -157,10 +166,13 @@ def test_has_open_fix_pr_false_on_http_error(monkeypatch):
 # run_guard
 # --------------------------------------------------------------------------
 
+
 def test_run_guard_skips_when_open_pr_exists(tmp_project_root, monkeypatch):
     monkeypatch.setattr(guard, "has_open_fix_pr", lambda provider, endpoint: True)
     agent_calls = []
-    monkeypatch.setattr(guard, "run_drift_agent", lambda *a, **k: agent_calls.append(a) or "pr")
+    monkeypatch.setattr(
+        guard, "run_drift_agent", lambda *a, **k: agent_calls.append(a) or "pr"
+    )
 
     assert guard.run_guard("birdnetpi", "detection", {}, "err") is None
     assert agent_calls == []
@@ -170,9 +182,10 @@ def test_run_guard_skips_when_open_pr_exists(tmp_project_root, monkeypatch):
 def test_run_guard_skips_when_lock_already_held(tmp_project_root, monkeypatch):
     monkeypatch.setattr(guard, "has_open_fix_pr", lambda provider, endpoint: False)
     agent_calls = []
-    monkeypatch.setattr(guard, "run_drift_agent",
-                        lambda *a, **k: agent_calls.append(a) or "pr")
-    guard.acquire_lock("birdnetpi", "detection")   # another loop holds it
+    monkeypatch.setattr(
+        guard, "run_drift_agent", lambda *a, **k: agent_calls.append(a) or "pr"
+    )
+    guard.acquire_lock("birdnetpi", "detection")  # another loop holds it
 
     assert guard.run_guard("birdnetpi", "detection", {}, "err") is None
     assert agent_calls == []
@@ -184,16 +197,24 @@ def test_run_guard_runs_agent_and_releases_lock(tmp_project_root, monkeypatch):
     seen = {}
 
     def fake_agent(provider, endpoint, payload, error_log):
-        seen.update(provider=provider, endpoint=endpoint, payload=payload, error_log=error_log)
-        assert (tmp_project_root / "birdnetpi_detection.lock").exists()   # lock held during run
+        seen.update(
+            provider=provider, endpoint=endpoint, payload=payload, error_log=error_log
+        )
+        assert (
+            tmp_project_root / "birdnetpi_detection.lock"
+        ).exists()  # lock held during run
         return "https://github.com/owner/repo/pull/1"
 
     monkeypatch.setattr(guard, "run_drift_agent", fake_agent)
 
     result = guard.run_guard("birdnetpi", "detection", {"k": 1}, "traceback text")
     assert result == "https://github.com/owner/repo/pull/1"
-    assert seen == {"provider": "birdnetpi", "endpoint": "detection",
-                    "payload": {"k": 1}, "error_log": "traceback text"}
+    assert seen == {
+        "provider": "birdnetpi",
+        "endpoint": "detection",
+        "payload": {"k": 1},
+        "error_log": "traceback text",
+    }
     assert not (tmp_project_root / "birdnetpi_detection.lock").exists()
 
 

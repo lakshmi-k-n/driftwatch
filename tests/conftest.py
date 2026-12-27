@@ -1,4 +1,5 @@
 """Pytest configuration: make the project modules importable from tests."""
+
 import os
 import sys
 from pathlib import Path
@@ -13,6 +14,12 @@ if str(ROOT) not in sys.path:
 # Set these to empty BEFORE any project module calls load_dotenv() (which
 # does not override already-set variables). Individual tests can still set
 # them with monkeypatch when they need to.
-for _var in ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL",
-             "GITHUB_TOKEN", "GITHUB_REPO", "GITHUB_API_URL"):
+for _var in (
+    "LLM_API_KEY",
+    "LLM_BASE_URL",
+    "LLM_MODEL",
+    "GITHUB_TOKEN",
+    "GITHUB_REPO",
+    "GITHUB_API_URL",
+):
     os.environ[_var] = ""
