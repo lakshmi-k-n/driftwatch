@@ -423,7 +423,7 @@ gbif_occurrence_doc.md            # vendor docs
 xenocanto_recording_doc.md        # vendor docs
 birdnetpi_detection_doc.md        # vendor docs
 failed_queue.jsonl            # failed payload queue
-ingested.db                   # SQLite — accepted events
+drift_resolver.db                   # SQLite — accepted events
 <provider>_<endpoint>.lock    # per-endpoint loop lock (runtime)
 requirements.txt
 .env.example

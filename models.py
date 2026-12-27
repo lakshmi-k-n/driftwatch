@@ -14,7 +14,7 @@ Base = declarative_base()
 
 # SQLite database file at the project root.
 # Tables are created/upgraded by Alembic migrations (migrations/), not by the app.
-DATABASE_URL = "sqlite:///./ingested.db"
+DATABASE_URL = "sqlite:///./drift_resolver.db"
 
 # check_same_thread=False lets the connection be used across FastAPI worker threads.
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
