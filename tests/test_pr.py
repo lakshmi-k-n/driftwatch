@@ -189,3 +189,41 @@ def test_create_fix_pr_tolerates_missing_drift_label(monkeypatch):
 
     result = github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err")
     assert result == "https://github.com/owner/repo/pull/7"
+
+
+@pytest.mark.parametrize("fail_index", [0, 1, 2, 3, 4, 5, 6])
+def test_create_fix_pr_returns_none_on_mid_chain_api_error(monkeypatch, fail_index):
+    """A failure at any commit-building step (ref/commit/blob/tree/commit/ref)
+    must return None instead of raising."""
+    responses = happy_path_responses()
+    responses[fail_index] = (
+        None,
+        httpx.HTTPStatusError(
+            f"step {fail_index} failed", request=None, response=None
+        ),
+    )
+    transport = FakeTransport(responses)
+    monkeypatch.setattr(github_pr.httpx, "get", transport.get)
+    monkeypatch.setattr(github_pr.httpx, "post", transport.post)
+
+    assert (
+        github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err")
+        is None
+    )
+
+
+def test_create_fix_pr_returns_none_on_branch_ref_conflict(monkeypatch):
+    """If the branch ref already exists (422 conflict), return None."""
+    responses = happy_path_responses()
+    responses[6] = (
+        None,
+        httpx.HTTPStatusError("Reference already exists", request=None, response=None),
+    )
+    transport = FakeTransport(responses)
+    monkeypatch.setattr(github_pr.httpx, "get", transport.get)
+    monkeypatch.setattr(github_pr.httpx, "post", transport.post)
+
+    assert (
+        github_pr.create_fix_pr("birdnetpi", "detection", "NEW", {"a": 1}, "err")
+        is None
+    )
