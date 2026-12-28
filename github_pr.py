@@ -1,18 +1,13 @@
-"""GitHub PR creation — branch, commit, push, open PR (item 7).
+"""GitHub PR creation via the Git Data API (item 7).
 
-The drift agent calls ``create_fix_pr`` after a proposal verifies in the
-sandbox. Steps: fetch, create branch ``fix-drift-<provider>-<endpoint>-<ts>``
-from origin/main, write the new transformation (and refreshed docs if any),
-commit as a bot, push with the token, open the PR via the GitHub API and add
-the ``drift`` label. The app never writes to the default branch.
+No git binary and no working tree are used: the fix commit is built entirely
+with the token through the GitHub API (blob -> tree -> commit -> branch ref),
+then the PR is opened and labelled.
 """
-
 import json
 import logging
 import os
-import subprocess
 from datetime import UTC, datetime
-from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
@@ -22,65 +17,16 @@ logger = logging.getLogger("github_pr")
 # Load GITHUB_* settings from .env when present.
 load_dotenv()
 
-# Project root: transformations/ and endpoint_docs/ live here.
-PROJECT_ROOT = Path(__file__).resolve().parent
-
 PR_LABEL = "drift"
-BRANCH_PREFIX = "fix-drift"
 API_URL = "https://api.github.com"
+BOT_NAME = "github-actions[bot]"
+BOT_EMAIL = "github-actions[bot]@users.noreply.github.com"
 
 
 def build_branch_name(provider: str, endpoint: str, now: datetime | None = None) -> str:
     """Branch name for a fix: ``fix-drift-<provider>-<endpoint>-<timestamp>``."""
     timestamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
-    return f"{BRANCH_PREFIX}-{provider}-{endpoint}-{timestamp}"
-
-
-def git_push_url(repo: str, token: str) -> str:
-    """HTTPS URL that pushes using the token."""
-    return f"https://x-access-token:{token}@github.com/{repo}.git"
-
-
-def run_git(*args: str) -> str:
-    """Run a git command; returns stdout. Raises CalledProcessError on failure."""
-    proc = subprocess.run(["git", *args], check=True, capture_output=True, text=True)
-    return proc.stdout.strip()
-
-
-def open_fix_pull_request(
-    repo: str, token: str, title: str, head: str, body: str
-) -> dict:
-    """Create the PR via the GitHub API; returns the PR JSON."""
-    response = httpx.post(
-        f"{API_URL}/repos/{repo}/pulls",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-        },
-        json={"title": title, "head": head, "base": "main", "body": body},
-        timeout=30,
-    )
-    response.raise_for_status()
-    return response.json()
-
-
-def add_drift_label(repo: str, token: str, pr_number: int) -> None:
-    """Add the ``drift`` label to a PR; non-fatal if the label doesn't exist."""
-    try:
-        response = httpx.post(
-            f"{API_URL}/repos/{repo}/issues/{pr_number}/labels",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json",
-            },
-            json={"labels": [PR_LABEL]},
-            timeout=15,
-        )
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        logger.warning(
-            "Could not add '%s' label to PR %s: %s", PR_LABEL, pr_number, exc
-        )
+    return f"fix-drift-{provider}-{endpoint}-{timestamp}"
 
 
 def build_pr_body(payload: dict, error_log: str, old_code: str | None) -> str:
@@ -102,6 +48,75 @@ def build_pr_body(payload: dict, error_log: str, old_code: str | None) -> str:
     if old_code is not None:
         parts += ["", "## Old transformation (replaced)", "```python", old_code, "```"]
     return "\n".join(parts)
+
+
+def create_commit_via_api(
+    repo: str, token: str, branch: str, files: dict[str, str], message: str
+) -> None:
+    """Build a commit with the given files on a new branch, via the API only.
+
+    Sequence: main ref -> its tree -> blob per file -> new tree -> commit ->
+    branch ref pointing at the commit.
+    """
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    }
+    api = f"{API_URL}/repos/{repo}"
+
+    ref = httpx.get(f"{api}/git/refs/heads/main", headers=headers, timeout=30)
+    ref.raise_for_status()
+    main_sha = ref.json()["object"]["sha"]
+
+    main_commit = httpx.get(
+        f"{api}/git/commits/{main_sha}", headers=headers, timeout=30
+    )
+    main_commit.raise_for_status()
+    base_tree = main_commit.json()["tree"]["sha"]
+
+    tree_items = []
+    for path, content in files.items():
+        blob = httpx.post(
+            f"{api}/git/blobs",
+            headers=headers,
+            json={"content": content, "encoding": "utf-8"},
+            timeout=30,
+        )
+        blob.raise_for_status()
+        tree_items.append(
+            {"path": path, "mode": "100644", "type": "blob", "sha": blob.json()["sha"]}
+        )
+
+    tree = httpx.post(
+        f"{api}/git/trees",
+        headers=headers,
+        json={"base_tree": base_tree, "tree": tree_items},
+        timeout=30,
+    )
+    tree.raise_for_status()
+    tree_sha = tree.json()["sha"]
+
+    commit = httpx.post(
+        f"{api}/git/commits",
+        headers=headers,
+        json={
+            "message": message,
+            "tree": tree_sha,
+            "parents": [main_sha],
+            "author": {"name": BOT_NAME, "email": BOT_EMAIL},
+        },
+        timeout=30,
+    )
+    commit.raise_for_status()
+    commit_sha = commit.json()["sha"]
+
+    branch_ref = httpx.post(
+        f"{api}/git/refs",
+        headers=headers,
+        json={"ref": f"refs/heads/{branch}", "sha": commit_sha},
+        timeout=30,
+    )
+    branch_ref.raise_for_status()
 
 
 def create_fix_pr(
@@ -126,51 +141,49 @@ def create_fix_pr(
         return None
 
     branch = build_branch_name(provider, endpoint)
-    transform_file = PROJECT_ROOT / "transformations" / f"{provider}_{endpoint}.py"
-    docs_file = PROJECT_ROOT / "endpoint_docs" / f"{provider}_{endpoint}_doc.md"
+    files = {f"transformations/{provider}_{endpoint}.py": new_code}
+    if refreshed_docs is not None:
+        files[f"endpoint_docs/{provider}_{endpoint}_doc.md"] = refreshed_docs
     body = build_pr_body(payload, error_log, old_code)
 
-    original_branch: str | None = None
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    }
+    api = f"{API_URL}/repos/{repo}"
+
     try:
-        original_branch = run_git("rev-parse", "--abbrev-ref", "HEAD")
-        run_git("fetch", "origin")
-        run_git("checkout", "-B", branch, "origin/main")
-
-        # Write the fix on the branch only — nothing takes effect until merge.
-        transform_file.write_text(new_code, encoding="utf-8")
-        if refreshed_docs is not None:
-            docs_file.write_text(refreshed_docs, encoding="utf-8")
-
-        run_git("add", transform_file.relative_to(PROJECT_ROOT).as_posix())
-        if refreshed_docs is not None:
-            run_git("add", docs_file.relative_to(PROJECT_ROOT).as_posix())
-        run_git(
-            "-c",
-            "user.name=github-actions[bot]",
-            "-c",
-            "user.email=github-actions[bot]@users.noreply.github.com",
-            "commit",
-            "-m",
-            f"fix({provider}): repair drifted transformation",
+        create_commit_via_api(
+            repo, token, branch, files, f"fix({provider}): repair drifted transformation"
         )
-        run_git("push", git_push_url(repo, token), f"HEAD:refs/heads/{branch}")
 
-        pr = open_fix_pull_request(
-            repo,
-            token,
-            title=f"fix({provider}): repair drifted transformation",
-            head=branch,
-            body=body,
+        pr_response = httpx.post(
+            f"{api}/pulls",
+            headers=headers,
+            json={
+                "title": f"fix({provider}): repair drifted transformation",
+                "head": branch,
+                "base": "main",
+                "body": body,
+            },
+            timeout=30,
         )
-        add_drift_label(repo, token, pr.get("number"))
+        pr_response.raise_for_status()
+        pr = pr_response.json()
+
+        try:
+            label_response = httpx.post(
+                f"{api}/issues/{pr.get('number')}/labels",
+                headers=headers,
+                json={"labels": [PR_LABEL]},
+                timeout=15,
+            )
+            label_response.raise_for_status()
+        except httpx.HTTPError as exc:
+            logger.warning("Could not add '%s' label to PR %s: %s",
+                           PR_LABEL, pr.get("number"), exc)
+
         return pr.get("html_url")
     except Exception:
         logger.exception("PR creation failed for %s/%s", provider, endpoint)
         return None
-    finally:
-        # Always return to the original branch so the repo is left clean.
-        if original_branch:
-            try:
-                run_git("checkout", original_branch)
-            except Exception:
-                logger.exception("Could not return to branch %s", original_branch)
