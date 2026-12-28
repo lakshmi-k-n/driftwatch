@@ -80,7 +80,8 @@ def has_open_fix_pr(provider: str, endpoint: str) -> bool:
     if not token or not repo:
         return False
 
-    api = os.getenv("GITHUB_API_URL", "https://api.github.com")
+    # Note: `or` (not a default) — an empty env var must not break the URL.
+    api = os.getenv("GITHUB_API_URL") or "https://api.github.com"
     branch_prefix = f"fix-drift-{provider}-{endpoint}-"
     try:
         resp = httpx.get(
