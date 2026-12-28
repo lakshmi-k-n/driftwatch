@@ -25,6 +25,7 @@ from transformations import (
 
 
 def make_inaturalist_observation_payload(**overrides) -> dict:
+    """A valid iNaturalist observation payload, with optional overrides."""
     data = {
         "id": 12345678,
         "species_guess": "Eurasian Blackbird",
@@ -44,6 +45,7 @@ def make_inaturalist_observation_payload(**overrides) -> dict:
 
 
 def make_gbif_occurrence_payload(**overrides) -> dict:
+    """A valid GBIF occurrence payload, with optional overrides."""
     data = {
         "key": 4400123456,
         "scientificName": "Turdus merula Linnaeus, 1758",
@@ -60,6 +62,7 @@ def make_gbif_occurrence_payload(**overrides) -> dict:
 
 
 def make_xenocanto_recording_payload(**overrides) -> dict:
+    """A valid Xeno-canto recording payload, with optional overrides."""
     data = {
         "id": "123456",
         "gen": "Turdus",
@@ -79,6 +82,7 @@ def make_xenocanto_recording_payload(**overrides) -> dict:
 
 
 def make_birdnetpi_detection_payload(**overrides) -> dict:
+    """A valid BirdNET-Pi detection payload, with optional overrides."""
     data = {
         "Common_Name": "Common Blackbird",
         "Scientific_Name": "Turdus merula",

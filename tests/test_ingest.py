@@ -19,6 +19,7 @@ from models import Base, BirdData, IngestedEvent
 
 
 def make_inaturalist_observation_payload(**overrides) -> dict:
+    """A valid iNaturalist observation payload, with optional overrides."""
     data = {
         "id": 12345678,
         "species_guess": "Eurasian Blackbird",
@@ -37,6 +38,7 @@ def make_inaturalist_observation_payload(**overrides) -> dict:
 
 
 def make_gbif_occurrence_payload(**overrides) -> dict:
+    """A valid GBIF occurrence payload, with optional overrides."""
     data = {
         "key": 4400123456,
         "scientificName": "Turdus merula Linnaeus, 1758",
@@ -51,6 +53,7 @@ def make_gbif_occurrence_payload(**overrides) -> dict:
 
 
 def make_xenocanto_recording_payload(**overrides) -> dict:
+    """A valid Xeno-canto recording payload, with optional overrides."""
     data = {
         "id": "123456",
         "gen": "Turdus",
@@ -68,6 +71,7 @@ def make_xenocanto_recording_payload(**overrides) -> dict:
 
 
 def make_birdnetpi_detection_payload(**overrides) -> dict:
+    """A valid BirdNET-Pi detection payload, with optional overrides."""
     data = {
         "Common_Name": "Common Blackbird",
         "Scientific_Name": "Turdus merula",
@@ -211,22 +215,26 @@ def test_ingest_unknown_endpoint_returns_404(
 
 
 def make_inaturalist_observation_drift_payload() -> dict:
+    """A drifted iNaturalist payload (taxon.name renamed)."""
     return make_inaturalist_observation_payload(
         taxon={"scientific_name": "Turdus merula"}
     )
 
 
 def make_gbif_occurrence_drift_payload() -> dict:
+    """A drifted GBIF payload (eventDate as a range object)."""
     return make_gbif_occurrence_payload(
         eventDate={"gte": "2026-04-01", "lte": "2026-04-30"}
     )
 
 
 def make_xenocanto_recording_drift_payload() -> dict:
+    """A drifted Xeno-canto payload (numeric quality grade)."""
     return make_xenocanto_recording_payload(q=3)
 
 
 def make_birdnetpi_detection_drift_payload() -> dict:
+    """A drifted BirdNET-Pi payload (Scientific_Name missing)."""
     return {
         k: v
         for k, v in make_birdnetpi_detection_payload().items()

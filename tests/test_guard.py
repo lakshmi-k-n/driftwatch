@@ -42,10 +42,12 @@ class FakeResponse:
 
 
 def make_open_pr(branch, labels=("drift",)):
+    """A minimal open-PR JSON dict for the guard check."""
     return {"head": {"ref": branch}, "labels": [{"name": name} for name in labels]}
 
 
 def set_github_env(monkeypatch):
+    """Set GITHUB_TOKEN/GITHUB_REPO so the PR check is active."""
     monkeypatch.setenv("GITHUB_TOKEN", "test-token")
     monkeypatch.setenv("GITHUB_REPO", "owner/repo")
 
