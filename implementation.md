@@ -103,7 +103,7 @@ flowchart TD
 
 - `404` if no transformation file exists for `(provider, endpoint)`.
 - On success: insert an `IngestedEvent` row and return `200`.
-- On exception (drift): log the error/traceback (it is passed to the drift agent), append an entry (queued_at UTC, provider, endpoint, raw payload, error) as one JSON line to `failed_queue.jsonl`, run the guard, and return `202`. The payload is never re-appended — it stays queued until replay after a merge.
+- On exception (drift): log the error/traceback (it is passed to the drift agent), append an entry (queued_at UTC, provider, endpoint, raw payload, error) as one JSON line to `failed_queue.jsonl`, start the lock/PR guard in the background, and return `202` immediately. The payload is never re-appended — it stays queued until replay after a merge.
 - The file needs a simple size cap/rotation so it cannot grow without bound.
 
 ### Lock / PR guard
