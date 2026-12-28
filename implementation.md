@@ -480,6 +480,7 @@ tests/
   integration/                   # in-process integration tests (TestClient)
     test_ingest.py
     test_replay.py
+    test_end_to_end.py          # drift -> agent -> PR -> replay (faked LLM/GitHub)
   conftest.py                    # shared: sys.path + test isolation
   unit/                          # unit tests (fakes for LLM/GitHub)
     test_models.py
@@ -490,6 +491,7 @@ tests/
   integration/                   # in-process integration tests (TestClient)
     test_ingest.py
     test_replay.py
+    test_end_to_end.py          # drift -> agent -> PR -> replay (faked LLM/GitHub)
 ```
 
 ## Build order
