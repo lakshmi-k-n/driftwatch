@@ -14,7 +14,7 @@ import traceback
 from pathlib import Path
 
 import uvicorn
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
 
@@ -65,6 +65,7 @@ def ingest_webhook(
     provider: str,
     endpoint: str,
     payload: dict,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),  # noqa: B008 — FastAPI idiom
 ):
     """Receive a provider webhook: transform it, or queue it as drift."""
@@ -84,7 +85,9 @@ def ingest_webhook(
         error_log = traceback.format_exc()
         logger.error("Drift for %s:\n%s", endpoint_url, error_log)
         append_failed_payload(provider, endpoint, payload, error_log)
-        run_guard(provider, endpoint, payload, error_log)
+        # Fix analysis runs after the response is sent — the webhook returns
+        # 202 immediately and the drift agent works in the background.
+        background_tasks.add_task(run_guard, provider, endpoint, payload, error_log)
         return Response(status_code=202)
 
     # 3) Success: store the event plus its structured BirdData row.
