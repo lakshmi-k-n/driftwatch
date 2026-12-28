@@ -470,6 +470,26 @@ endpoint_docs/
   xenocanto_recording_doc.md      # vendor docs
   birdnetpi_detection_doc.md      # vendor docs
 tests/
+  conftest.py                    # shared: sys.path + test isolation
+  unit/                          # unit tests (fakes for LLM/GitHub)
+    test_models.py
+    test_transformations.py
+    test_guard.py
+    test_agent.py
+    test_pr.py
+  integration/                   # in-process integration tests (TestClient)
+    test_ingest.py
+    test_replay.py
+  conftest.py                    # shared: sys.path + test isolation
+  unit/                          # unit tests (fakes for LLM/GitHub)
+    test_models.py
+    test_transformations.py
+    test_guard.py
+    test_agent.py
+    test_pr.py
+  integration/                   # in-process integration tests (TestClient)
+    test_ingest.py
+    test_replay.py
 ```
 
 ## Build order
@@ -495,10 +515,10 @@ Deferred improvements and open possibilities — none of these block the MVP.
 4. **Failed queue cap/rotation** — bound `failed_queue.jsonl` growth with a size cap/rotation.
 5. **Payload dedupe** — identical payloads currently append twice; dedupe by provider event id later.
 6. **Live provider senders** — today the tests simulate webhook payloads; swap in live providers later without changing the ingest contract.
-7. **Merge trigger** — still open, see "Design decisions to make" (#3).
+7. ~~**Merge trigger**~~ — decided: manual script (`replay_failures.py`).
 
 ## Design decisions to make
 
 1. ~~**When a merge takes effect**~~ — **decided:** transformation modules are loaded at startup; a merged PR takes effect after the server is restarted.
 2. ~~**Output validation**~~ — **decided:** `transform()` output is validated with `TargetRecord.model_validate()`; a validation failure counts as drift.
-3. **Merge trigger for replay** — GitHub webhook (shown above), manual script after merge, or GitHub Actions workflow?
+3. ~~**Merge trigger for replay**~~ — **decided:** manual script (`python replay_failures.py`) after merge + restart.
