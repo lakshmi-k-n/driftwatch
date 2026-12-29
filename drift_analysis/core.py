@@ -285,6 +285,13 @@ def run_drift_agent(
     live_docs_fetched = False
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
+        logger.info(
+            "Drift fix attempt %d/%d for %s/%s: asking the LLM...",
+            attempt,
+            MAX_ATTEMPTS,
+            provider,
+            endpoint,
+        )
         try:
             proposed_code = propose_transformation(
                 payload, error_log, current_code, docs_text, prior_failures
@@ -301,7 +308,11 @@ def run_drift_agent(
         passed, detail = verify_proposal(proposed_code, payload)
         if passed:
             logger.info(
-                "Proposal for %s/%s verified (attempt %d)", provider, endpoint, attempt
+                "Drift fix attempt %d/%d for %s/%s: VERIFIED",
+                attempt,
+                MAX_ATTEMPTS,
+                provider,
+                endpoint,
             )
             refreshed_docs = docs_text if live_docs_fetched else None
             return create_fix_pr(
@@ -315,6 +326,14 @@ def run_drift_agent(
             )
 
         prior_failures.append(detail)
+        logger.info(
+            "Drift fix attempt %d/%d for %s/%s: FAILED — %s",
+            attempt,
+            MAX_ATTEMPTS,
+            provider,
+            endpoint,
+            detail.splitlines()[0][:120] if detail else "no detail",
+        )
 
         # After the first failure, fetch the live docs once for the next try.
         if not live_docs_fetched:
