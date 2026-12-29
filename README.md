@@ -28,30 +28,15 @@ flowchart TD
     L -- close --> N["Payloads stay queued"]
 ```
 
-## Two ways to use it
-
-**Run and test locally** (clone is enough):
+## Setup
 
 ```bash
-./scripts/setup.sh          # asks for fork/token/key — press Enter to skip
-./scripts/run.sh            # port 8011 by default
+./scripts/setup.sh   # makes the venv, installs deps, sets up the database, asks for your keys
+./scripts/run.sh     # starts the app (default port 8011)
 ```
 
-Without a fork + token the webhooks still work and drift payloads get queued —
-but no fix PR is created, so queued payloads just wait.
-
-**Full self-healing loop** (drift -> fix PR -> merge -> replay):
-
-1. Fork this repo on GitHub.
-2. Create a fine-grained token on the fork with repository permissions: **Contents Read and write**, **Pull requests Read and write**.
-3. Run `./scripts/setup.sh` and enter your fork (`owner/name`), token, and an LLM key.
-
-Run the app:
-
-```bash
-./scripts/run.sh            # port 8011 by default
-./scripts/run.sh 9000       # custom port
-```
+- **Just to run and test:** press Enter at the key prompts — webhooks work, drift payloads get queued.
+- **For the full loop** (drift → fix PR): the script asks for your fork, a GitHub token, and an LLM key. If you skip them, queued payloads just wait — no PR is made.
 
 Run the tests:
 
@@ -60,8 +45,7 @@ python -m pytest tests/ -q
 cd collections && bru run -r
 ```
 
-Env vars (see `.env.example`): `GITHUB_TOKEN`, `GITHUB_REPO`, `GITHUB_API_URL`,
-`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`.
+Env vars live in `.env` (see `.env.example`).
 
 ## Build status
 
