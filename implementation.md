@@ -230,3 +230,4 @@ tests/                        # unit/ + integration/
 - Allowlist drift exceptions (only known mapping errors; others log + 500)
 - Pluggable `TargetRecord` via config
 - Multi-host locks (Redis/DB) instead of lock files
+- Drift confirmation — require a couple of consistently-shaped failures before running the fix loop; one odd payload is an anomaly, not drift
