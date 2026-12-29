@@ -57,9 +57,6 @@ body, just a status code:
 | `400` | Bad body (not valid JSON / not an object) |
 | `404` | Unknown provider or endpoint |
 
-**Why 202 and not 500:** the payload is safe in our queue, so we own recovery —
-we don't depend on the provider's retries.
-
 ## The queue
 
 One JSON object per failed payload:
@@ -74,7 +71,7 @@ One JSON object per failed payload:
 }
 ```
 
-## Guard — one fix at a time per endpoint
+## Guard
 
 ```mermaid
 flowchart TD
@@ -92,9 +89,7 @@ flowchart TD
     J --> K["Release lock"]
 ```
 
-- The **lock** stops a second loop while one is already running.
-- The **open-PR check** stops a new loop while a fix is waiting for review.
-- Both are needed — they cover different moments.
+- Lock = one fix loop at a time · open-PR check = one pending fix at a time.
 
 ## Drift agent
 
@@ -115,14 +110,12 @@ flowchart TD
     H -- no --> K["Give up · release lock"]
 ```
 
-Simple rules:
-
 - **Classify first.** If the payload looks broken beyond a rename (empty `{}`,
   garbage, error responses, wild numbers), log it and stop — no PR.
 - **Try the cached docs first.** Only fetch live docs from the links if the
   first attempt fails.
 - **3 attempts max**, then give up. The payload stays queued.
-- The LLM only sees text we pass it — no files, no tools.
+- The LLM only sees the text we pass it.
 
 ## Verification (sandbox)
 
@@ -138,7 +131,7 @@ flowchart TD
 ```
 
 The proposed code runs inside **bubblewrap**: no network, no host files, only a
-temp folder writable. Nothing becomes real until a human merges the PR.
+temp folder writable.
 
 ## PR creation
 
@@ -175,7 +168,7 @@ flowchart TD
     D --> E
 ```
 
-Lines appended while the replay runs are kept — nothing is lost.
+Lines appended during the replay are kept.
 
 ## Shared model
 
