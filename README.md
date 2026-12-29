@@ -40,6 +40,12 @@ flowchart TD
 
 Why a token instead of just using git: the app opens and checks PRs through the GitHub API — that needs a token, not git. A token also works on any machine (no SSH key needed) and is scoped to just this repo.
 
+Activate the virtual environment for the commands below:
+
+```bash
+source driftwatch-venv/bin/activate
+```
+
 Run the tests:
 
 ```bash
@@ -56,7 +62,7 @@ After you merge a fix PR:
 ```bash
 git pull                                  # get the merged fix locally
 ./scripts/run.sh                          # restart the app (loads the fix)
-driftwatch-venv/bin/python replay_failures.py   # replay the queue
+python replay_failures.py                 # replay the queue (venv active)
 ```
 
 It runs each queued payload through the new transformation — successes are saved, failures stay queued.
