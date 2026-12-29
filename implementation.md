@@ -196,7 +196,18 @@ transformations/              # <provider>_<endpoint>.py
 endpoint_docs/                # <provider>_<endpoint>_doc.md
 failed_queue.jsonl            # queue (runtime)
 drift_resolver.db             # SQLite (runtime, via Alembic)
+scripts/
+  setup.sh                    # venv + deps + migrations
+  run.sh                      # run the app (port argument, default 8011)
 tests/                        # unit/ + integration/
+```
+
+## Setup and run
+
+```bash
+./scripts/setup.sh          # once: venv + dependencies + migrations
+./scripts/run.sh            # run the app (default port 8011)
+./scripts/run.sh 9000       # run on a custom port
 ```
 
 ## Decisions

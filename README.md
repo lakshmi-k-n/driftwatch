@@ -31,17 +31,14 @@ flowchart TD
 ## Setup
 
 ```bash
-cd "Self-Healing Webhook Pipeline v2"
-python3 -m venv self-healing-webhook-pipeline-v2-venv
-source self-healing-webhook-pipeline-v2-venv/bin/activate
-pip install -r requirements.txt
-alembic upgrade head
+./scripts/setup.sh
 ```
 
 Run the app:
 
 ```bash
-uvicorn main:app --port 8011
+./scripts/run.sh            # port 8011 by default
+./scripts/run.sh 9000       # custom port
 ```
 
 Run the tests:
