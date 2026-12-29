@@ -46,3 +46,13 @@ cd collections && bru run -r
 ```
 
 Env vars live in `.env` (see `.env.example`).
+
+## Replaying queued payloads
+
+After you merge a fix PR: restart the app, then run
+
+```bash
+driftwatch-venv/bin/python replay_failures.py
+```
+
+It runs each queued payload through the new transformation — successes are saved, failures stay queued.
