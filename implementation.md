@@ -148,14 +148,18 @@ flowchart TD
     F --> G["Add 'drift' label"]
 ```
 
-The token needs **Contents: Read and write** and **Pull requests: Read and write**
-on the repo.
+The token needs repository permissions: **Contents Read and write** and
+**Pull requests Read and write** on the repo. The app talks to GitHub through
+the API instead of local git so it works without a git checkout or SSH key, and
+the token stays scoped to one repo.
 
 ## Replay (manual)
 
-After a PR merges: **restart the server** (loads the new transformation), then:
+After a PR merges:
 
 ```bash
+git pull                 # get the merged fix into the local folder
+# restart the server     # loads the new transformation
 python replay_failures.py
 ```
 

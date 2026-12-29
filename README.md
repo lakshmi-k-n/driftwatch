@@ -36,7 +36,9 @@ flowchart TD
 ```
 
 - **Just to try it out:** run the setup script and press Enter at every question. The app starts fine — it accepts webhooks and saves the good ones. A broken payload goes into a waiting line (`failed_queue.jsonl`). Nothing is lost, but nothing gets fixed either, because the app has no place to send a fix.
-- **To let it fix itself:** the script asks for three things — your fork of this repo (where it opens the fix PR), a GitHub token (its key to your repo), and an LLM key. Give all three, and a broken payload triggers the full loop: AI writes a fix → a PR appears in your fork → you merge it → the waiting payloads are replayed.
+- **To let it fix itself:** clone your fork first (so `git pull` works later), then let the script ask for three things — your fork (`owner/name`), a GitHub token, and an LLM key. Give all three, and a broken payload triggers the full loop: AI writes a fix → a PR appears in your fork → you merge it → pull it locally → the waiting payloads are replayed.
+
+Why a token instead of just using git: the app opens and checks PRs through the GitHub API — that needs a token, not git. A token also works on any machine (no SSH key needed) and is scoped to just this repo.
 
 Run the tests:
 
@@ -49,10 +51,12 @@ Env vars live in `.env` (see `.env.example`).
 
 ## Replaying queued payloads
 
-After you merge a fix PR: restart the app, then run
+After you merge a fix PR:
 
 ```bash
-driftwatch-venv/bin/python replay_failures.py
+git pull                                  # get the merged fix locally
+./scripts/run.sh                          # restart the app (loads the fix)
+driftwatch-venv/bin/python replay_failures.py   # replay the queue
 ```
 
 It runs each queued payload through the new transformation — successes are saved, failures stay queued.
