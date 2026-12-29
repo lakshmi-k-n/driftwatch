@@ -205,10 +205,15 @@ tests/                        # unit/ + integration/
 ## Setup and run
 
 ```bash
-./scripts/setup.sh          # once: venv + dependencies + migrations
+./scripts/setup.sh          # once: venv + deps + migrations + asks for fork/token/key
 ./scripts/run.sh            # run the app (default port 8011)
 ./scripts/run.sh 9000       # run on a custom port
 ```
+
+- **Run/test only:** press Enter at the prompts — webhooks and queue work, but
+  drift payloads just stay queued (no PR is created without a fork + token).
+- **Full loop:** fork the repo, add a token (Contents + Pull requests write),
+  and enter fork + token + LLM key in the prompts.
 
 ## Decisions
 

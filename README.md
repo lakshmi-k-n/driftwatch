@@ -28,11 +28,23 @@ flowchart TD
     L -- close --> N["Payloads stay queued"]
 ```
 
-## Setup
+## Two ways to use it
+
+**Run and test locally** (clone is enough):
 
 ```bash
-./scripts/setup.sh
+./scripts/setup.sh          # asks for fork/token/key — press Enter to skip
+./scripts/run.sh            # port 8011 by default
 ```
+
+Without a fork + token the webhooks still work and drift payloads get queued —
+but no fix PR is created, so queued payloads just wait.
+
+**Full self-healing loop** (drift -> fix PR -> merge -> replay):
+
+1. Fork this repo on GitHub.
+2. Create a fine-grained token on the fork with repository permissions: **Contents Read and write**, **Pull requests Read and write**.
+3. Run `./scripts/setup.sh` and enter your fork (`owner/name`), token, and an LLM key.
 
 Run the app:
 
