@@ -1,4 +1,4 @@
-# Self-Healing Webhook Pipeline
+# Driftwatch
 
 Receives bird-sighting webhooks from several providers. Each provider has its own
 payload format and one small Python file that converts it into our shared model.

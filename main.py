@@ -28,7 +28,7 @@ logger = logging.getLogger("webhook")
 # Failed payload queue at the project root (JSON Lines — one raw payload per line).
 FAILED_QUEUE_PATH = Path(__file__).resolve().parent / "failed_queue.jsonl"
 
-app = FastAPI(title="Self-Healing Webhook Pipeline")
+app = FastAPI(title="Driftwatch")
 
 
 @app.exception_handler(RequestValidationError)

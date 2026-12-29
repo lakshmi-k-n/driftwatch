@@ -1,5 +1,5 @@
 .env
-self-healing-webhook-pipeline-v2-venv/
+driftwatch-venv/
 *.db
 *.jsonl
 *.lock

@@ -1,4 +1,4 @@
-# Self-Healing Webhook Pipeline v2
+# Driftwatch
 
 A small FastAPI service that receives bird-sighting webhooks from several
 providers. Each provider sends its own payload format. A plain Python file per

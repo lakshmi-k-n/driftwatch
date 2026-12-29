@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-VENV="self-healing-webhook-pipeline-v2-venv"
+VENV="driftwatch-venv"
 
 if [ ! -d "$VENV" ]; then
     echo "Creating virtual environment: $VENV"
