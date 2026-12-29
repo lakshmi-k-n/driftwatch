@@ -230,5 +230,3 @@ tests/                        # unit/ + integration/
 - Allowlist drift exceptions (only known mapping errors; others log + 500)
 - Pluggable `TargetRecord` via config
 - Multi-host locks (Redis/DB) instead of lock files
-- Queue size cap/rotation · payload dedupe
-- Live providers instead of simulated test payloads
